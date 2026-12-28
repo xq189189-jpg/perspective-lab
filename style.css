@@ -1018,3 +1018,150 @@ dialog:has(#library) {
     padding: 2px 3px;
   }
 }
+
+#subbar:not([hidden]),
+#topics,
+#twistControl:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#subbar:not([hidden]) {
+  padding: 4px 1.5vw;
+  background: #f7f9fd;
+  border-bottom: 1px solid #dfe6ef;
+  min-height: 39px;
+  flex-shrink: 0;
+}
+#topics button {
+  font-size: 13px;
+  padding: 5px 12px;
+}
+#twistControl {
+  font-size: 13px;
+  color: #3a506b;
+  padding-left: 14px;
+  border-left: 1px solid #dbe3ef;
+}
+#twist {
+  accent-color: #3965d6;
+  width: 140px;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+#twist:disabled {
+  cursor: default;
+}
+#twistValue {
+  min-width: 3.3em;
+  text-align: right;
+  font: 13px monospace;
+}
+#drawing.reviewing :is(#pen, #eraser, #sizes),
+#breakdown[hidden] {
+  display: none;
+}
+#breakdown {
+  color: #2856ba;
+  background: #e7efff;
+  font-weight: 600;
+}
+#detail {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+#closeup {
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #f7faff;
+  touch-action: auto;
+}
+#detail p {
+  font-size: 12px;
+  color: #607693;
+  line-height: 1.65;
+}
+#content #parts button {
+  margin: 5px 0;
+  width: 100%;
+  padding: 6px 9px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  gap: 4px;
+  font-size: 13px;
+}
+#parts .track {
+  grid-column: 1/-1;
+  display: block;
+  height: 4px;
+  background: #d8e1ef;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.track span {
+  display: block;
+  height: 100%;
+  background: #4479de;
+}
+#parts .active {
+  border-color: #94b4f2;
+}
+@media (max-width: 740px) {
+  #subbar:not([hidden]) {
+    padding: 3px 6px;
+    gap: 3px;
+    flex-wrap: wrap;
+    min-height: 32px;
+  }
+  #topics {
+    flex: 1;
+    justify-content: space-around;
+    gap: 0;
+  }
+  #topics button {
+    font-size: 12px;
+    padding: 4px;
+    flex: 1;
+  }
+  #twistControl:not([hidden]) {
+    border: 0;
+    font-size: 12px;
+    flex-basis: 100%;
+    padding: 0 6px;
+  }
+  #twist {
+    flex: 1;
+    height: 17px;
+  }
+  #detail {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  #closeup {
+    width: min(100%, 34dvh);
+    margin: auto;
+  }
+  #parts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  #content #parts button {
+    font-size: 12px;
+    padding: 5px 7px;
+    margin: 0;
+  }
+  #detail p {
+    margin: 5px 0;
+  }
+}
+@media (min-width: 741px) and (max-height: 740px) {
+  body:has(#subbar:not([hidden])) {
+    min-height: 720px;
+  }
+}

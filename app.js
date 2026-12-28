@@ -12,8 +12,11 @@ const names = [
   "椭圆压缩",
   "球体透视弧",
   "头部构造",
+  "切角头盒",
+  "胸腔与骨盆反扭",
+  "方块斜顶切割",
 ];
-const groups = [[5, 6, 7], [1, 8], [0], [2], [3], [9], [4, 10]];
+const groups = [[5, 6, 7], [1, 8], [0], [2, 13], [3], [9], [11, 12, 4, 10]];
 const captions = [
   "控笔平面",
   "椭圆圆柱",
@@ -21,7 +24,7 @@ const captions = [
   "切面方块",
   "阶梯圆柱",
   "球体透视",
-  "头胸结构",
+  "人体结构",
 ];
 const guides = [
   [
@@ -30,7 +33,7 @@ const guides = [
     "补背棱",
     "先找离你最近的角，向三个方向出线。同组棱线向远处收拢。",
   ],
-  ["定长轴", "画两端", "接轮廓", "比较两端椭圆的开合程度，侧边与椭圆相切。"],
+  ["定中轴", "画两端", "接轮廓", "比较两端椭圆的开合程度，侧边与椭圆相切。"],
   [
     "找外框",
     "定切点",
@@ -79,6 +82,24 @@ const guides = [
     "切侧面",
     "接下颌",
     "用侧面小圆定位耳区，沿面部中线确定下巴的落点。",
+  ],
+  [
+    "定头盒",
+    "画十字",
+    "收下颌",
+    "先确定头盒的正面，再沿面中线向下收窄两侧下颌。",
+  ],
+  [
+    "找动势",
+    "立胸腔",
+    "扭骨盆",
+    "先画出上下两个体块的倾斜方向，再比较两条正面中线的错位。",
+  ],
+  [
+    "建外盒",
+    "找切点",
+    "接斜顶",
+    "沿前后面的上棱和侧棱找到四个切点，再接出斜面。",
   ],
 ];
 $("lessons").innerHTML = captions
@@ -169,6 +190,20 @@ function fresh(random = false) {
     .map((i) => '<option value="' + i + '">' + names[i] + "</option>")
     .join("");
   $("drill").value = lesson;
+  const options = groups[group()];
+  $("subbar").hidden = options.length === 1 || !!warm;
+  $("topics").innerHTML = options
+    .map(
+      (i) =>
+        "<button>" +
+        ({ 11: "切角头盒", 12: "胸腔骨盆", 4: "头胸双盒", 10: "头部构造" }[i] ||
+          names[i]) +
+        "</button>",
+    )
+    .join("");
+  bind("topics", (i) => switchTo(options[i]));
+  select("topics", options.indexOf(lesson));
+  $("twistControl").hidden = lesson !== 12;
   $("steps").innerHTML = guides[lesson]
     .slice(0, 3)
     .map(
@@ -200,34 +235,28 @@ function drawObject(c, s, d, type, stage = 2) {
     sil = type === "sil",
     review = type === "review";
   if (lesson === 7 && ref && stage === 2) path(c, s.faces[0].ps, "#eaf1fb");
+  if (ref && stage < 2 && overlays[lesson] && lesson !== 0) {
+    showStructure(c, s, d, lesson, stage);
+    return;
+  }
   if (guide(c, s, d, type, stage)) return;
   if (lesson !== 7 && lesson !== 8 && ((ref && stage === 2) || sil))
     for (let f of s.faces)
       path(
         c,
         f.ps,
-        sil ? "#dae4f2" : "hsl(213 68% " + (68 + f.light * 27) + "%)",
+        sil
+          ? "#dae4f2"
+          : "hsl(" + (f.tint || 213) + " 68% " + (68 + f.light * 27) + "%)",
       );
-  if (sil && s.faces.length) return;
+  if (sil && s.faces.length) {
+    if (lesson === 10) path(c, s.curves.contour, "#dae4f2");
+    return;
+  }
   let edges = s.edges;
   if (stage !== 2) {
     const ordered = edges.filter((e) => e[2]);
-    if ((lesson === 1 && stage === 0) || (lesson === 3 && stage === 0)) {
-      const t = angles[cell][2];
-      path(
-        c,
-        [
-          [0.36 * sin(t), -0.36 * cos(t)],
-          [-0.36 * sin(t), 0.36 * cos(t)],
-        ],
-        "#367cce",
-        1.6 / d,
-      );
-      return;
-    }
-    if (lesson === 2 && stage === 0) {
-      edges = scene(angles[cell], 0, false).edges;
-    } else if (lesson === 0 && stage === 0) {
+    if (lesson === 0 && stage === 0) {
       const near = ordered
         .flatMap((e) => e.slice(0, 2))
         .sort((a, b) => b[2] - a[2])[0];
@@ -235,12 +264,6 @@ function drawObject(c, s, d, type, stage = 2) {
     } else if (lesson === 0) edges = ordered;
     else if (lesson === 9 || lesson === 10)
       edges = edges.slice(0, stage ? 192 : 96);
-    else if (lesson === 4)
-      edges = ordered.filter((e) => stage || e[0][1] > -0.1);
-    else if (lesson === 1 || lesson === 3)
-      edges = ordered.filter(
-        ([a, b]) => hypot(a[0] - b[0], a[1] - b[1]) < 0.05,
-      );
     else
       edges = ordered.slice(0, Math.ceil((ordered.length * (stage + 1)) / 3));
   }
@@ -274,8 +297,8 @@ function reference() {
   c.translate(w / 2, h * 0.48);
   c.scale(mirror ? -d : d, d);
   drawObject(c, scenes[cell], d, "ref", step);
-  if (showAxes && lesson === 0 && step === 2)
-    construction(c, scenes[cell].edges, d);
+  if (showAxes && overlays[lesson] && step === 2)
+    showStructure(c, scenes[cell], d, lesson, step);
   c.restore();
   for (let [j, el] of [...$("steps").querySelectorAll("canvas")].entries()) {
     let [ctx, W, H] = init(el),
@@ -404,13 +427,17 @@ function render() {
     toggle: !main.classList.contains("fold"),
   }))
     $(id).classList.toggle("active", on);
-  $("axes").hidden = lesson !== 0;
-  $("axes").classList.toggle("active", showAxes);
-  $("axes").setAttribute("aria-pressed", String(showAxes));
+  const overlay = overlays[lesson];
+  $("axes").hidden = !overlay;
+  if (overlay) {
+    $("axes").textContent = overlay[0];
+    $("axes").title = "显示或隐藏" + overlay[0];
+  }
+  $("axes").classList.toggle("active", showAxes && step === 2);
+  $("axes").setAttribute("aria-pressed", String(showAxes && step === 2));
   $("advice").textContent =
-    showAxes && lesson === 0
-      ? "同色棱线在空间中平行，虚线沿远端延伸。检查每组线是否向同一方向收拢。"
-      : guides[lesson][3];
+    stageHints[lesson]?.[step] ??
+    (showAxes && overlay ? overlay[1] : guides[lesson][3]);
   $("serial").textContent = "NO. " + num(group());
   $("progress").textContent =
     new Set(lines.map((l) => l.i)).size + " / " + n * n + " 格";
@@ -436,6 +463,13 @@ function render() {
   $("reroll").title = $("reroll").disabled
     ? "修改并清空本格后可随机换角度"
     : "只随机更换本格，其他格保持不变";
+  if (lesson === 12) {
+    $("twist").value = round(((angles[cell][3] ?? 0.42) * 180) / PI);
+    $("twistValue").textContent = $("twist").value + "°";
+    $("twist").disabled = !!result || !!activeLines(cell).length;
+  }
+  $("breakdown").hidden = !result?.[cell]?.parts?.length;
+  $("drawing").classList.toggle("reviewing", !$("breakdown").hidden);
   $("report").hidden = !result;
   if (result) report();
   reference();
@@ -523,8 +557,19 @@ $("toggle").onclick = () => {
   main.classList.toggle("fold");
   render();
 };
+$("breakdown").onclick = inspectParts;
+$("twist").oninput = () => {
+  if (drag || result || activeLines(cell).length || lesson !== 12) return;
+  angles[cell] = [
+    ...angles[cell].slice(0, 3),
+    (Number($("twist").value) * PI) / 180,
+  ];
+  if (previousScores) previousScores[cell] = null;
+  step = 2;
+  render();
+};
 $("axes").onclick = () => {
-  showAxes = !showAxes;
+  showAxes = step !== 2 || !showAxes;
   step = 2;
   render();
 };
@@ -584,7 +629,7 @@ $("camera").onchange = (e) => {
   });
 };
 function switchTo(i) {
-  if (i === lesson) return;
+  if (i === lesson || drag) return;
   if (warm) {
     $("drill").value = lesson;
     return popup("热身进行中", "请先退出热身，再切换项目。");
@@ -592,7 +637,7 @@ function switchTo(i) {
   replace(() => {
     warm = null;
     lesson = i;
-    wire = [0, 1, 2, 3, 4, 9].includes(i);
+    wire = [0, 1, 2, 3, 4, 9, 11, 12, 13].includes(i);
     fresh();
   });
 }
@@ -720,6 +765,7 @@ for (let el of [paper, model]) {
         start[0] + (cylindrical ? 0 : delta),
         max(-1.5, min(1.5, start[1] + (e.clientY - y) * 0.012)),
         start[2] + (cylindrical ? delta : 0),
+        ...start.slice(3),
       ];
       scenes[i] = scene(angles[i], lesson, wire);
       reference();
@@ -792,10 +838,10 @@ function score({ edges }, i) {
     worst = 0,
     worstIndex = 0;
   let tip = "本格未完成，先画外轮廓。";
+  const deviations = [];
   if (ink.length) {
-    const long = edges.filter((e) => lengthOf(e) > 0.1);
-    let deviations = [],
-      vanish = [];
+    const long = edges.filter((e) => lengthOf(e) >= 0.09);
+    const vanish = [];
     for (let [index, { ps }] of strokes.entries()) {
       let a = ps[0],
         b = ps.at(-1),
@@ -803,7 +849,11 @@ function score({ edges }, i) {
       if (len < 0.09 || !long.length) continue;
       const cost = ([p, q]) => distance(a, p, q) + distance(b, p, q);
       const best = long.reduce((u, v) => (cost(u) < cost(v) ? u : v));
-      if (cost(best) < 0.25)
+      // Do not measure a curved or multi-edge stroke against a single straight edge.
+      if (
+        cost(best) < min(0.18, len * 0.65) &&
+        ps.every((p) => distance(p, a, b) < 0.037)
+      )
         deviations.push(error(direction([a, b]), direction(best)));
       if (lesson === 6) {
         const angle = error(direction([a, b]), direction(best));
@@ -860,7 +910,7 @@ function score({ edges }, i) {
         : coverage < 0.85
           ? "优先检查" + side + "侧的橙色缺口，补齐后再核对。"
           : "检查红色笔迹，减少重复描线。";
-    if (lesson === 8 || lesson === 1 || lesson === 9 || lesson === 3) {
+    if (lesson === 1 || lesson === 9 || lesson === 3) {
       const [w, h] = area(ink),
         [W, H] = area(target);
       if (coverage > 0.5 && h > 0 && abs(w / h - W / H) > 0.06)
@@ -913,6 +963,7 @@ function score({ edges }, i) {
         "% 格短边。" +
         (mean(vanish) > 0.04 ? "瞄准同一点再运笔。" : tip);
   }
+  const parts = ink.length ? componentFeedback(edges, segments, tol) : [];
   if (issue)
     tip =
       "第 " +
@@ -922,8 +973,25 @@ function score({ edges }, i) {
         ? "偏 " + worst.toFixed(1) + "°，对照红圈调方向。"
         : "延长后偏离灭点 " + (100 * worst).toFixed(1) + "% 格短边。") +
       tip;
+  if (parts.length && parts[0].rate < 82) {
+    const { name, rate, spot } = parts[0];
+    tip =
+      name +
+      "覆盖 " +
+      rate +
+      "%，先补红圈附近的缺口。" +
+      (deviations.length
+        ? "方向平均偏差 " +
+          (deviations.reduce((a, b) => a + b, 0) / deviations.length).toFixed(
+            1,
+          ) +
+          "°。"
+        : "");
+    issue = { spot };
+  }
   return {
     issue,
+    parts,
     drawn: ink.length > 0,
     score: grade,
     correct: round(correct * 100),
@@ -1186,10 +1254,16 @@ $("next").onclick = () => {
 $("help").onclick = () =>
   popup(
     "练习指南",
-    "<b>选格与示范</b><p>默认随机机位。换角度会刷新整张纸，点「换本格」只更换选中的空格。点格子选中，拖动参考模型旋转。落笔后锁定这一格。点击分步小图看结构，也可用单格模式放大。多项目课程可点标题切换。</p><b>核对与修正</b><p>青绿为参考、橙色为漏画、红色为偏离。点格子查看错因，继续修改后可再核对。画穿开启时，虚线也要画。均分只统计已画的格子，完成格数单独显示。使用「重练本格」可在原角度再试一次，核对后查看分数变化。</p><b>快捷键</b><p>R 换角度　M 镜像　C 清当前格　N 下一张　Enter 核对或修改　方向键切格　Ctrl+Z 撤销</p>档案只存在本浏览器，重要作品请导出。",
+    "<b>选格与示范</b><p>默认随机机位。换角度会刷新整张纸，点「换本格」只更换选中的空格。点格子选中，拖动参考模型旋转。落笔后锁定这一格。点击分步小图看结构，也可用单格模式放大。多项目课程可点标题切换。</p><b>核对与修正</b><p>青绿为参考、橙色为漏画、红色为偏离。点格子查看错因，继续修改后可再核对。画穿开启时，虚线也要画。均分只统计已画的格子，完成格数单独显示。结构练习可点「分项批改」检查各部件的覆盖率。使用「重练本格」可在原角度再试一次，核对后查看分数变化。</p><b>快捷键</b><p>R 换角度　M 镜像　C 清当前格　N 下一张　Enter 核对或修改　方向键切格　Ctrl+Z 撤销</p>档案只存在本浏览器，重要作品请导出。",
   );
 window.onkeydown = (e) => {
-  if (modal.open || drag || e.repeat || e.target.tagName === "SELECT") return;
+  if (
+    modal.open ||
+    drag ||
+    e.repeat ||
+    ["SELECT", "INPUT"].includes(e.target.tagName)
+  )
+    return;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   let id =
     e.ctrlKey || e.metaKey

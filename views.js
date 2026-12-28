@@ -23,19 +23,27 @@ const Views = (() => {
         roll = tilt;
       if (lesson === 1 || lesson === 3) roll += 80 * (u - 0.5);
       if (lesson === 5 || lesson === 6) roll += 40 * (v - 0.5);
-      if (lesson === 7 || lesson === 10) yaw = -49 + 98 * u + xShift * 0.6;
+      if ([7, 10, 11, 12].includes(lesson)) yaw = -49 + 98 * u + xShift * 0.6;
       if (lesson === 8) pitch = 7 + 53 * v + yShift * 0.35;
-      return [yaw * rad, pitch * rad, roll * rad];
+      const pose = [yaw * rad, pitch * rad, roll * rad];
+      if (lesson === 12) pose.push((u < 0.5 ? -1 : 1) * (0.27 + 0.52 * v));
+      return pose;
     });
   }
   function candidate(lesson, camera, vertical, lean) {
     let yaw = range(-180, 180);
     // Keep the front of the head and the cut on the block in view.
     if (lesson === 2) yaw = range(-30, 118);
-    if (lesson === 7 || lesson === 10) yaw = range(-67, 67);
+    if ([7, 10, 11, 12].includes(lesson)) yaw = range(-67, 67);
+    if (lesson === 13) yaw = range(-72, 56);
     if (lesson === 5) yaw = range(-88, 88);
-    const limit =
-      lesson === 10 ? 43 : lesson === 7 ? 53 : lesson === 4 ? 57 : 74;
+    const limit = [10, 11, 12].includes(lesson)
+      ? 43
+      : lesson === 7
+        ? 53
+        : lesson === 4
+          ? 57
+          : 74;
     let pitch = (2 * vertical - 1) * limit;
     if (camera === 1 || camera === 2)
       pitch = (camera === 1 ? 1 : -1) * (18 + vertical * (limit - 18));
@@ -44,7 +52,7 @@ const Views = (() => {
       pitch =
         (pitch < 0 ? -1 : 1) * (16 + (Math.abs(pitch) * (limit - 16)) / limit);
     if (lesson === 8) pitch = (camera === 2 ? -1 : 1) * (4 + vertical * 65);
-    let roll = (2 * lean - 1) * (lesson === 10 || lesson === 4 ? 47 : 82);
+    let roll = (2 * lean - 1) * ([10, 4, 11, 12].includes(lesson) ? 47 : 82);
     if (camera === 3)
       roll = (lean < 0.5 ? -1 : 1) * (28 + Math.abs(2 * lean - 1) * 58);
     if (lesson === 6 || lesson === 8) {
@@ -53,7 +61,10 @@ const Views = (() => {
       if (camera !== 3) roll = 180 * lean - 90;
     }
     if (lesson === 1 || lesson === 3) yaw = 0;
-    return [yaw * rad, pitch * rad, roll * rad];
+    const pose = [yaw * rad, pitch * rad, roll * rad];
+    if (lesson === 12)
+      pose.push((Math.random() < 0.5 ? -1 : 1) * range(0.28, 0.83));
+    return pose;
   }
   function signature(pose, lesson, wire) {
     if (lesson === 6) return { axis: pose[0] - 0.6 + pose[2] };

@@ -1,4 +1,4 @@
-function scene([a, b, roll = 0], lesson, wire, detail = 96) {
+function scene([a, b, roll = 0, twist = 0.42], lesson, wire, detail = 96) {
   let faces = [],
     edges = [],
     points = [];
@@ -13,12 +13,51 @@ function scene([a, b, roll = 0], lesson, wire, detail = 96) {
     return p;
   }
   let boundary;
+  let curves;
+  const structure = { solids: [] },
+    extras = [];
+  // Construction points must not enlarge the model's normalized bounds.
+  function auxiliary(p) {
+    const point = project(p);
+    points.pop();
+    extras.push(point);
+    return point;
+  }
   function prism(profile, top, bottom, curve = false) {
+    const solid = structure.solids.length;
+    const tag = (ring, idx) => {
+      if (lesson === 1)
+        return ring === 2 ? "侧轮廓" : ["上端椭圆", "下端椭圆"][ring];
+      if (lesson === 3)
+        return (
+          (solid ? "细柱" : "粗柱") +
+          (ring === 2 ? "侧边" : ring ? "下缘" : "上缘")
+        );
+      if (lesson === 4) return solid ? "头盒" : "胸腔";
+      if (lesson === 2 || lesson === 13)
+        return (ring === 2 ? [3, 4].includes(idx) : idx === 3)
+          ? "切面棱线"
+          : "外盒";
+      if (lesson === 0)
+        return ring === 2 ? "竖向棱线" : idx % 2 ? "纵深棱线" : "横向棱线";
+    };
+    const orient = (x, y, z) => (lesson === 13 ? [x, -z, y] : [x, y, z]);
     if (points.length) boundary = [points.length, faces.length, edges.length];
     const rings = [top, bottom].map((y) =>
-        profile.map(([x, z]) => project([x, y, z])),
+        profile.map(([x, z]) => project(orient(x, y, z))),
       ),
       N = profile.length;
+    const guide = { rings };
+    structure.solids.push(guide);
+    if (curve) guide.axis = [auxiliary([0, top, 0]), auxiliary([0, bottom, 0])];
+    if (lesson === 2 || lesson === 13) {
+      guide.box = [top, bottom].map((y) =>
+        square.map(([x, z]) => auxiliary(orient(x, y, z))),
+      );
+      guide.cut = [rings[0][3], rings[0][4], rings[1][4], rings[1][3]];
+    }
+    if (lesson === 4)
+      guide.center = [top, bottom].map((y) => auxiliary([0, y, profile[2][1]]));
     let visible = [];
     function face(ps, light) {
       let area = ps.reduce((s, [x, y], i) => {
@@ -53,6 +92,7 @@ function scene([a, b, roll = 0], lesson, wire, detail = 96) {
           r[j],
           visible[i] || caps[t],
           lesson === 0 ? i % 2 : null,
+          tag(t, i),
         ]),
       );
       if (!curve || visible[i] !== visible[k])
@@ -61,6 +101,7 @@ function scene([a, b, roll = 0], lesson, wire, detail = 96) {
           rings[1][i],
           visible[i] || visible[k],
           lesson === 0 ? 2 : null,
+          tag(2, i),
         ]);
     }
   }
@@ -83,7 +124,7 @@ function scene([a, b, roll = 0], lesson, wire, detail = 96) {
   }
   if (lesson === 0) prism(square, -1, 1);
   if (lesson === 1) cylinder(0.91, -1.16, 1.16);
-  if (lesson === 2)
+  if (lesson === 2 || lesson === 13)
     prism(
       [
         [-1, -1],
@@ -111,6 +152,12 @@ function scene([a, b, roll = 0], lesson, wire, detail = 96) {
       -1.4,
       -0.41,
     );
+  }
+  if (lesson === 11) structure.head = headPlanes(project, faces, edges);
+  if (lesson === 12) {
+    structure.lower = torsoBlock(false, twist, project, faces, edges);
+    boundary = [points.length, faces.length, edges.length];
+    structure.upper = torsoBlock(true, twist, project, faces, edges);
   }
   if (lesson === 5) {
     let vp = [0.68 * sin(a), -0.7 + b * 0.22];
@@ -156,41 +203,43 @@ function scene([a, b, roll = 0], lesson, wire, detail = 96) {
     faces.push({ ps, light: 0.85 });
     loop(ps);
     let front = (p) => p[2] >= 1 / 7;
-    loop(
-      circle((t) => project([0, sin(t), cos(t)])),
-      true,
-      front,
-    );
-    loop(
-      circle((t) => project([cos(t), 0, sin(t)])),
-      true,
-      front,
-    );
+    curves = {
+      outline: ps,
+      vertical: circle((t) => project([0, sin(t), cos(t)])),
+      horizontal: circle((t) => project([cos(t), 0, sin(t)])),
+    };
+    loop(curves.vertical, true, front);
+    loop(curves.horizontal, true, front);
     if (lesson === 10) {
       let side = sin(a) > 0 ? -1 : 1;
-      loop(circle((t) => project([side * 0.8, 0.6 * sin(t), 0.6 * cos(t)])));
-      loop(
-        [
-          [-0.8, 0.32, 0.3],
-          [-0.52, 1.05, 0.59],
-          [-0.2, 1.32, 0.72],
-          [0.2, 1.32, 0.72],
-          [0.52, 1.05, 0.59],
-          [0.8, 0.32, 0.3],
-        ].map(project),
-        false,
+      curves.side = circle((t) =>
+        project([side * 0.8, 0.6 * sin(t), 0.6 * cos(t)]),
       );
-      loop(
-        [
-          [0, 0, 1],
-          [0, 0.67, 0.9],
-          [0, 1.32, 0.72],
-        ].map(project),
-        false,
-      );
+      loop(curves.side);
+      curves.contour = [
+        [-0.8, 0.32, 0.3],
+        [-0.52, 1.05, 0.59],
+        [-0.2, 1.32, 0.72],
+        [0.2, 1.32, 0.72],
+        [0.52, 1.05, 0.59],
+        [0.8, 0.32, 0.3],
+      ].map(project);
+      loop(curves.contour, false);
+      curves.jaw = [
+        [0, 0, 1],
+        [0, 0.67, 0.9],
+        [0, 1.32, 0.72],
+      ].map(project);
+      loop(curves.jaw, false);
+      edges.forEach((e, i) => {
+        e[4] =
+          ["头球外轮廓", "面部中线", "横向弧线", "侧切圆"][
+            Math.floor(i / detail)
+          ] || "下颌";
+      });
     }
   }
-  for (let p of points) {
+  for (let p of points.concat(extras)) {
     const [x, y] = p;
     p[0] = x * cos(roll) - y * sin(roll);
     p[1] = x * sin(roll) + y * cos(roll);
@@ -208,12 +257,13 @@ function scene([a, b, roll = 0], lesson, wire, detail = 96) {
       0.41 / max(abs(a[0]) + abs(b[0]), abs(a[1]) + abs(b[1])),
     );
   }
-  for (let p of points)
+  for (let p of points.concat(extras))
     for (let i = 0; i < 2; i++) p[i] = (p[i] - bounds[i][0]) * scale;
   // Split the rear solid's edges at the front silhouette.
   if (boundary) {
     const [np, nf, ne] = boundary,
-      upperFront = -7 * sin(b) < (lesson === 3 ? -0.12 : -0.29);
+      upperFront =
+        -7 * sin(b) < (lesson === 3 ? -0.12 : lesson === 12 ? 0 : -0.29);
     const front = upperFront ? points.slice(np) : points.slice(0, np);
     if (!upperFront) faces = faces.slice(nf).concat(faces.slice(0, nf));
     const rear = upperFront ? edges.slice(0, ne) : edges.slice(ne);
@@ -231,7 +281,7 @@ function scene([a, b, roll = 0], lesson, wire, detail = 96) {
     }
     front.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const hull = chain(front).concat(chain(front.reverse()));
-    for (let [p, q, on] of rear) {
+    for (let [p, q, on, axis, part] of rear) {
       let lo = 0,
         hi = 1;
       for (let j = 0; j < hull.length; j++) {
@@ -247,17 +297,19 @@ function scene([a, b, roll = 0], lesson, wire, detail = 96) {
         if (b < 0) hi = min(hi, a / (a - b));
       }
       if (lo >= hi) {
-        edges.push([p, q, on]);
+        edges.push([p, q, on, axis, part]);
         continue;
       }
       const at = (t) => [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])];
-      if (lo > 0) edges.push([p, at(lo), on]);
-      edges.push([at(lo), at(hi), false]);
-      if (hi < 1) edges.push([at(hi), q, on]);
+      if (lo > 0) edges.push([p, at(lo), on, axis, part]);
+      edges.push([at(lo), at(hi), false, axis, part]);
+      if (hi < 1) edges.push([at(hi), q, on, axis, part]);
     }
   }
   return {
     faces,
+    structure,
+    curves,
     edges: edges.filter((e) => wire || e[2]),
   };
 }
