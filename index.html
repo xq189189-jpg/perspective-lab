@@ -2,89 +2,112 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#17273c" />
     <title>形准 · 透视练习室</title>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=2" />
   </head>
   <body>
     <header>
-      <section>
-        <strong
-          ><svg width="34" height="36" viewBox="0 0 36 36" fill="#6054ee">
-            <path
-              d="M18 1 34 10 18 19 2 10Z M2 13 16.5 21V36L2 27Z M34 13 19.5 21V36L34 27Z"
-            /></svg
-          >形准</strong
-        ><span class="subtitle">透视练习室</span>
-        <div class="grow"></div>
-        <button id="warm">@timer 今日热身</button
-        ><button id="historyBtn">@history 练习档案</button
-        ><button id="exportBtn" class="border">@download 导出图片</button>
-      </section>
+      <strong
+        ><svg viewBox="0 0 36 36" fill="#72e3cb">
+          <path
+            d="M18 1 34 10 18 19 2 10Z M2 13 16.5 21V36L2 27Z M34 13 19.5 21V36L34 27Z"
+          /></svg
+        >形准</strong
+      ><span class="wide">透视练习室</span><small class="wide">2.0</small>
+      <div class="grow"></div>
+      <button id="warm">@timer 今日热身</button
+      ><button id="archive">@history 练习档案</button
+      ><button id="export">@download 导出</button
+      ><button id="help" title="使用帮助">@circle-help</button>
     </header>
+    <nav id="lessons"></nav>
+    <section class="tools">
+      <div class="group" id="grids">
+        <button>1×1</button><button>2×2</button><button>3×3</button
+        ><button>4×4</button>
+      </div>
+      <div class="group" id="modes">
+        <button>跟画</button><button>剪影</button><button>白纸</button>
+      </div>
+      <select id="camera" aria-label="机位">
+        <option>俯仰转面梯度</option>
+        <option>高机位俯视</option>
+        <option>低机位仰视</option>
+        <option>动态倾斜</option>
+        <option>随机机位</option>
+      </select>
+      <button id="shuffle" title="更换整张角度 R">@shuffle 换角度</button>
+      <div class="grow"></div>
+      <button id="mirror">@flip-horizontal-2 镜像</button
+      ><button id="stylus">@pen-tool 仅用笔</button
+      ><button id="toggle">@panel-left 参考</button>
+    </section>
     <main>
-      <nav id="lessons"></nav>
-      <div class="row options">
-        <div class="switch" id="modes">
-          <button>跟画</button><button>剪影</button><button>白纸</button>
+      <aside>
+        <div class="bar">
+          <select id="drill" aria-label="练习项目"></select>
+          <div class="grow"></div>
+          <small id="serial"></small>
         </div>
-        <button id="layout">@grid-2x2 <span>1 × 1</span></button>
-        <div class="grow"></div>
-        <button id="mirror">@flip-horizontal-2 镜像</button
-        ><button id="stylus">@pen-tool 仅用笔</button>
-      </div>
-      <div class="panels">
-        <article>
-          <div class="row head">
-            <b><i></i>参考模型</b>
-            <div class="grow"></div>
-            <button id="change">@shuffle 换角度</button>
+        <div id="steps"></div>
+        <div id="advice"></div>
+        <div class="bar">
+          <b>当前参考</b>
+          <div class="grow"></div>
+          <button id="prev" title="上一格">@chevron-left</button
+          ><span id="number"></span
+          ><button id="forward" title="下一格">@chevron-right</button>
+        </div>
+        <div class="stage">
+          <canvas id="model"></canvas><span id="hint"></span>
+        </div>
+        <div class="bar controls">
+          <button id="wire">@box 画穿</button
+          ><button id="reset">@rotate-ccw 复位</button
+          ><button id="transparent" title="导出透明线稿">@download 线稿</button>
+        </div>
+      </aside>
+      <article>
+        <div class="bar" id="drawing">
+          <button id="pen" title="画笔">@pencil</button>
+          <div id="sizes" class="row">
+            <button title="细"><i></i></button
+            ><button title="中"><i></i></button
+            ><button title="粗"><i></i></button>
           </div>
-          <div class="surface ref">
-            <canvas id="model"></canvas><span id="angles"></span
-            ><span class="tip" id="hint"></span>
-          </div>
-          <div class="row foot">
-            <button id="wire">@box 画穿</button
-            ><button id="reset">@rotate-ccw 重置视角</button>
-          </div>
-        </article>
-        <article>
-          <div class="row head">
-            <b><i></i>练习画布</b>
-            <div class="grow"></div>
-            <button id="undo" title="撤销 Ctrl+Z">@undo-2</button
-            ><button id="redo" title="重做 Ctrl+Y">@redo-2</button><em></em
-            ><button id="clearBtn">@trash-2 清空</button>
-          </div>
-          <div class="surface paper"><canvas id="paper"></canvas></div>
-          <div class="row foot">
-            <button id="pen" title="画笔">@pencil</button
-            ><button id="erase" title="整笔擦除">@eraser</button><em></em>
-            <div id="sizes" class="row">
-              <button title="细"><u></u></button
-              ><button title="中"><u></u></button
-              ><button title="粗"><u></u></button>
-            </div>
-            <div class="grow"></div>
-            <button class="primary" id="grade">@scan-line 核对练习</button>
-          </div>
-        </article>
-      </div>
-      <div id="feedback"></div>
-      <footer>
-        <span id="advice"></span><span>R 换角度　 M 镜像　 Enter 核对</span>
-      </footer>
+          <button id="eraser" title="整笔擦除">@eraser</button><em></em
+          ><button id="undo" title="撤销">@undo-2</button
+          ><button id="redo" title="重做">@redo-2</button>
+          <div class="grow"></div>
+          <span id="progress"></span
+          ><button id="zoom" title="放大当前格">@maximize-2 单格</button>
+        </div>
+        <div class="board"><canvas id="paper"></canvas></div>
+        <div id="report" hidden></div>
+      </article>
     </main>
+    <footer>
+      <button id="clear">@trash-2 清当前格</button
+      ><button id="restart">@rotate-ccw 重画</button><span id="status"></span>
+      <div class="grow"></div>
+      <button id="grade" class="primary">@scan-line 核对练习</button
+      ><button id="next">下一张 @arrow-right</button>
+    </footer>
     <dialog>
-      <div class="row">
+      <div class="bar">
         <h2 id="heading"></h2>
         <div class="grow"></div>
-        <button id="closeBtn" title="关闭">@x</button>
+        <button id="close" title="关闭">@x</button>
       </div>
       <div id="content"></div>
     </dialog>
-    <script src="icons.js"></script>
-    <script src="app.js"></script>
+    <script src="icons.js?v=2"></script>
+    <script src="geometry.js?v=2"></script>
+    <script src="app.js?v=2"></script>
   </body>
 </html>

@@ -1,19 +1,98 @@
-const $ = (id) => document.getElementById(id);
-const lessons = [
-  "旋转方块",
+const $ = (id) => document.getElementById(id),
+  { min, max, abs, hypot, round, cos, sin, PI } = Math;
+const names = [
+  "多角度旋转方块",
   "透视圆柱",
-  "切角方块",
-  "阶梯圆柱",
-  "头胸双盒",
-  "控笔射线",
+  "方块切斜面",
+  "同轴阶梯圆柱",
+  "头盒与胸腔",
+  "灭点射线",
+  "平行排线",
+  "透视平面二分",
+  "椭圆压缩",
+  "球体透视弧",
+  "头部构造",
 ];
-$("lessons").innerHTML = lessons
+const groups = [[5, 6, 7], [1, 8], [0], [2], [3], [9], [4, 10]];
+const captions = [
+  "控笔平面",
+  "椭圆圆柱",
+  "旋转方块",
+  "切面方块",
+  "阶梯圆柱",
+  "球体透视",
+  "头胸结构",
+];
+const guides = [
+  [
+    "定主棱",
+    "接转面",
+    "补背棱",
+    "先找离你最近的角，向三个方向出线。同组棱线向远处收拢。",
+  ],
+  ["定长轴", "画两端", "接轮廓", "比较两端椭圆的开合程度，侧边与椭圆相切。"],
+  [
+    "找外框",
+    "定切点",
+    "连切面",
+    "先确定切面在上下底面的位置，再连接对应的转折点。",
+  ],
+  [
+    "定轴线",
+    "分层次",
+    "接阶梯",
+    "比较各层直径，检查每个端面的中心是否落在同一条轴线上。",
+  ],
+  [
+    "定胸腔",
+    "找头向",
+    "比扭转",
+    "分别观察头与胸腔的转向，注意两个体块之间的距离。",
+  ],
+  [
+    "定灭点",
+    "铺射线",
+    "查汇聚",
+    "从不同起点一笔拉向同一个灭点，避免在末端弯曲找点。",
+  ],
+  [
+    "定倾角",
+    "等间距",
+    "查平行",
+    "以第一条线为基准，保持运笔方向和线间距一致。",
+  ],
+  [
+    "画外框",
+    "找中心",
+    "作二分",
+    "想象两条对角线的交点，过交点画一条与侧边同向汇聚的中线。",
+  ],
+  [
+    "看长轴",
+    "比扁率",
+    "闭合",
+    "观察短轴与长轴的比例，连续运笔，避免两端出现尖角。",
+  ],
+  [
+    "定外圆",
+    "绕赤道",
+    "画经线",
+    "沿球面包裹两条弧线，注意弧线在轮廓附近的转折。",
+  ],
+  [
+    "起圆球",
+    "切侧面",
+    "接下颌",
+    "用侧面小圆定位耳区，沿面部中线确定下巴的落点。",
+  ],
+];
+$("lessons").innerHTML = captions
   .map(
-    (s, i) =>
+    (v, i) =>
       "<button>@" +
-      ["box", "cylinder", "hexagon", "layers", "boxes", "axis-3d"][i] +
+      ["axis-3d", "cylinder", "box", "hexagon", "layers", "orbit", "boxes"][i] +
       " " +
-      s +
+      v +
       "</button>",
   )
   .join("");
@@ -21,18 +100,21 @@ document.body.innerHTML = document.body.innerHTML.replace(
   /@([\w-]+)/g,
   (_, key) => icons[key],
 );
-const modal = document.querySelector("dialog"),
-  model = $("model"),
-  paper = $("paper");
-const { sin, cos, PI, hypot, abs, min, max, round } = Math;
+const model = $("model"),
+  paper = $("paper"),
+  modal = document.querySelector("dialog"),
+  main = document.querySelector("main");
 let lesson = 0,
+  n = innerWidth <= 740 ? 1 : 3,
   mode = 0,
-  n = 1,
-  wire = false,
+  wire = true,
   mirror = false,
   only = false,
   eraser = false,
   size = 1,
+  zoom = false,
+  cell = 0,
+  step = 2,
   angles = [],
   scenes = [],
   lines = [],
@@ -41,199 +123,93 @@ let lesson = 0,
   result = null,
   hidden = false,
   drag = null,
-  warm = null;
-const initial = () => [0.61, 0.39],
-  random = () => [Math.random() * PI * 2, Math.random() * 1.9 - 0.95];
-function scene([a, b]) {
-  let faces = [],
-    edges = [],
-    points = [];
-  function project([x, y, z]) {
-    let X = x * cos(a) + z * sin(a),
-      Z = z * cos(a) - x * sin(a),
-      Y = y * cos(b) + Z * sin(b),
-      D = Z * cos(b) - y * sin(b),
-      f = 7 / (7 - D);
-    let p = [X * f, Y * f, D];
-    points.push(p);
-    return p;
-  }
-  let boundary;
-  function prism(profile, top, bottom, curve = false) {
-    if (points.length) boundary = [points.length, faces.length, edges.length];
-    const rings = [top, bottom].map((y) =>
-        profile.map(([x, z]) => project([x, y, z])),
-      ),
-      N = profile.length;
-    let visible = [];
-    function face(ps, light) {
-      let area = ps.reduce((s, [x, y], i) => {
-        let q = ps[(i + 1) % ps.length];
-        return s + x * q[1] - y * q[0];
-      }, 0);
-      if (area <= 0) return false;
-      faces.push({
-        ps,
-        light,
-        z: ps.reduce((s, p) => s + p[2], 0) / ps.length,
-      });
-      return true;
-    }
-    let caps = [face(rings[0], 0.91), face([...rings[1]].reverse(), 0.45)];
-    for (let i = 0; i < N; i++) {
-      let j = (i + 1) % N,
-        [u, v] = rings;
-      visible.push(
-        face(
-          [u[j], u[i], v[i], v[j]],
-          0.52 + 0.32 * cos(a - (2 * PI * (i + 0.5)) / N + (curve ? 2.35 : 0)),
-        ),
-      );
-    }
-    for (let i = 0; i < N; i++) {
-      let j = (i + 1) % N,
-        k = (i + N - 1) % N;
-      rings.forEach((r, t) => edges.push([r[i], r[j], visible[i] || caps[t]]));
-      if (!curve || visible[i] !== visible[k])
-        edges.push([rings[0][i], rings[1][i], visible[i] || visible[k]]);
-    }
-  }
-  const square = [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ];
-  function cylinder(r, t, h) {
-    prism(
-      Array.from({ length: 96 }, (_, i) => [
-        r * cos((i * PI) / 48),
-        r * sin((i * PI) / 48),
-      ]),
-      t,
-      h,
-      true,
-    );
-  }
-  if (lesson === 0) prism(square, -1, 1);
-  if (lesson === 1) cylinder(0.91, -1.16, 1.16);
-  if (lesson === 2)
-    prism(
-      [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [0.05, 1],
-        [-1, 0.05],
-      ],
-      -1,
-      1,
-    );
-  if (lesson === 3) {
-    cylinder(1, -0.12, 1);
-    cylinder(0.55, -1.15, -0.12);
-  }
-  if (lesson === 4) {
-    prism(
-      square.map(([x, z]) => [x * 0.86, z * 0.55]),
-      -0.17,
-      1.16,
-    );
-    a += 0.42;
-    prism(
-      square.map(([x, z]) => [x * 0.47, z * 0.47]),
-      -1.4,
-      -0.41,
-    );
-  }
-  if (lesson === 5) {
-    let vp = [0.68 * sin(a), -0.7 + b * 0.22];
-    points.push(vp);
-    for (let i = -3; i <= 3; i++) {
-      let p = [i * 0.38, 1];
-      points.push(p);
-      edges.push([vp, p, true]);
-    }
-  }
-  let bounds = [0, 1].map((i) => {
-    let v = points.map((p) => p[i]);
-    return [(max(...v) + min(...v)) / 2, max(...v) - min(...v)];
-  });
-  let scale = 0.64 / max(...bounds.map((x) => x[1]));
-  for (let p of points)
-    for (let i = 0; i < 2; i++) p[i] = (p[i] - bounds[i][0]) * scale;
-  // Split the rear solid's edges at the front silhouette.
-  if (boundary) {
-    const [np, nf, ne] = boundary,
-      upperFront = -7 * sin(b) < (lesson === 3 ? -0.12 : -0.29);
-    const front = upperFront ? points.slice(np) : points.slice(0, np);
-    if (!upperFront) faces = faces.slice(nf).concat(faces.slice(0, nf));
-    const rear = upperFront ? edges.slice(0, ne) : edges.slice(ne);
-    edges = upperFront ? edges.slice(ne) : edges.slice(0, ne);
-    const cross = (a, b, p) =>
-      (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
-    function chain(list) {
-      let h = [];
-      for (let p of list) {
-        while (h.length > 1 && cross(h.at(-2), h.at(-1), p) <= 0) h.pop();
-        h.push(p);
-      }
-      h.pop();
-      return h;
-    }
-    front.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const hull = chain(front).concat(chain(front.reverse()));
-    for (let [p, q, on] of rear) {
-      let lo = 0,
-        hi = 1;
-      for (let j = 0; j < hull.length; j++) {
-        const u = hull[j],
-          v = hull[(j + 1) % hull.length],
-          a = cross(u, v, p),
-          b = cross(u, v, q);
-        if (a < 0 && b < 0) {
-          hi = -1;
-          break;
-        }
-        if (a < 0) lo = max(lo, a / (a - b));
-        if (b < 0) hi = min(hi, a / (a - b));
-      }
-      if (lo >= hi) {
-        edges.push([p, q, on]);
-        continue;
-      }
-      const at = (t) => [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])];
-      if (lo > 0) edges.push([p, at(lo), on]);
-      edges.push([at(lo), at(hi), false]);
-      if (hi < 1) edges.push([at(hi), q, on]);
-    }
-  }
-  return {
-    faces,
-    edges: edges.filter((e) => wire || e[2]),
+  warm = null,
+  records = [],
+  phase = 0;
+const num = (i) => String(i + 1).padStart(2, "0"),
+  group = () => groups.findIndex((g) => g.includes(lesson)),
+  activeLines = (i) => lines.filter((l) => l.i === i);
+function bind(id, fn) {
+  [...$(id).children].forEach((b, i) => (b.onclick = () => fn(i)));
+}
+function select(id, i) {
+  [...$(id).children].forEach((b, j) => b.classList.toggle("active", i === j));
+}
+function popup(title, html) {
+  $("heading").textContent = title;
+  $("content").innerHTML = html;
+  modal.showModal();
+}
+$("close").onclick = () => modal.close();
+function replace(fn) {
+  if (drag) return;
+  if (!lines.length || result) return fn();
+  popup(
+    "保留当前练习吗？",
+    '继续会清空当前练习纸。<p class="row"><button id="keep">继续画</button><button class="primary" id="discard">另开一张</button></p>',
+  );
+  $("keep").onclick = () => {
+    modal.close();
+    render();
+  };
+  $("discard").onclick = () => {
+    modal.close();
+    fn();
   };
 }
-function path(c, ps, color, w = 0, dash = []) {
-  c.beginPath();
-  ps.forEach(([x, y]) => c.lineTo(x, y));
-  if (w) {
-    c.lineWidth = w;
-    c.strokeStyle = color;
-    c.setLineDash(dash);
-    c.stroke();
-  } else {
-    c.fillStyle = color;
-    c.fill();
+function pose(i) {
+  let u = n === 1 ? 0.5 : (i % n) / (n - 1),
+    v = n === 1 ? 0.5 : Math.floor(i / n) / (n - 1),
+    type = $("camera").selectedIndex;
+  let a = 0.14 + u * 1.02 + phase,
+    b = 0.82 - 1.09 * v,
+    r = 0;
+  if (n === 1) b = 0.38;
+  if (lesson === 8) b = 0.14 + 0.98 * v;
+  if (type === 1) b = 0.46 + 0.75 * v;
+  if (type === 2) b = -0.46 - 0.75 * v;
+  if (type === 3) r = 0.7 * (v - 0.5) + 0.28;
+  if (type === 4) {
+    a = Math.random() * 1.5;
+    b = Math.random() * 2 - 1;
+    r = Math.random() - 0.5;
   }
+  if (lesson === 6 || lesson === 5) r += 0.7 * (v - 0.5);
+  if (lesson === 6) a += 0.4 * b;
+  if (lesson === 7 || lesson === 10) a = 0.18 + 0.8 * u + phase * 0.4;
+  return [a, b, r];
 }
-function dims(el) {
-  let w = el.clientWidth,
-    h = el.clientHeight;
-  return [w, h, min(w, h) / n];
+function fresh(random = false) {
+  phase = random ? Math.random() * 0.8 - 0.4 : 0;
+  cell = Math.floor((n * n) / 2);
+  angles = Array.from({ length: n * n }, (_, i) => pose(i));
+  lines = [];
+  past = [];
+  future = [];
+  result = null;
+  zoom = false;
+  step = 2;
+  drag = null;
+  $("drill").innerHTML = groups[group()]
+    .map((i) => '<option value="' + i + '">' + names[i] + "</option>")
+    .join("");
+  $("drill").value = lesson;
+  $("steps").innerHTML = guides[lesson]
+    .slice(0, 3)
+    .map(
+      (s, j) => "<button><canvas></canvas>" + (j + 1) + " " + s + "</button>",
+    )
+    .join("");
+  bind("steps", (j) => {
+    step = j;
+    render();
+  });
+  $("advice").textContent = guides[lesson][3];
+  render();
 }
-function paint(el, ref) {
-  let [w, h, d] = dims(el),
-    ratio = min(devicePixelRatio, 3),
+function init(el, ratio = min(devicePixelRatio, 3)) {
+  const w = el.clientWidth,
+    h = el.clientHeight,
     c = el.getContext("2d");
   if (el.width !== round(w * ratio) || el.height !== round(h * ratio)) {
     el.width = round(w * ratio);
@@ -242,176 +218,319 @@ function paint(el, ref) {
   c.setTransform(ratio, 0, 0, ratio, 0, 0);
   c.clearRect(0, 0, w, h);
   c.lineJoin = c.lineCap = "round";
-  for (let i = 1; i < n; i++) {
+  return [c, w, h];
+}
+function drawObject(c, s, d, type, stage = 2) {
+  const ref = type === "ref",
+    sil = type === "sil",
+    review = type === "review";
+  if ((ref && stage === 2) || sil)
+    for (let f of s.faces)
+      path(
+        c,
+        f.ps,
+        sil ? "#dae4f2" : "hsl(213 68% " + (68 + f.light * 27) + "%)",
+      );
+  if (sil && s.faces.length) return;
+  let edges = s.edges;
+  if (stage !== 2) {
+    const ordered = edges.filter((e) => e[2]);
+    if ((lesson === 1 && stage === 0) || (lesson === 3 && stage === 0)) {
+      const t = angles[cell][2];
+      path(
+        c,
+        [
+          [0.36 * sin(t), -0.36 * cos(t)],
+          [-0.36 * sin(t), 0.36 * cos(t)],
+        ],
+        "#367cce",
+        1.6 / d,
+      );
+      return;
+    }
+    if (lesson === 8 && stage === 0) {
+      let t = angles[cell][0] - 0.6 + angles[cell][2];
+      path(
+        c,
+        [
+          [-0.35 * cos(t), -0.35 * sin(t)],
+          [0.35 * cos(t), 0.35 * sin(t)],
+        ],
+        "#367cce",
+        1.6 / d,
+      );
+      return;
+    }
+    if (lesson === 2 && stage === 0) {
+      edges = scene(angles[cell], 0, false).edges;
+    } else if (lesson === 0 && stage === 0) {
+      const near = ordered
+        .flatMap((e) => e.slice(0, 2))
+        .sort((a, b) => b[2] - a[2])[0];
+      edges = ordered.filter((e) => e[0] === near || e[1] === near);
+    } else if (lesson === 7 && stage === 1) {
+      for (let j = 0; j < 2; j++)
+        path(c, [ordered[j][0], ordered[j + 2][0]], "#4b87ba", 1 / d);
+      edges = ordered.slice(0, 4);
+    } else if (lesson === 0 || lesson === 7)
+      edges = ordered.slice(0, lesson === 0 ? ordered.length : 4);
+    else if (lesson === 9 || lesson === 10)
+      edges = edges.slice(0, stage ? 192 : 96);
+    else if (lesson === 4)
+      edges = ordered.filter((e) => stage || e[0][1] > -0.1);
+    else if (lesson === 1 || lesson === 3)
+      edges = ordered.filter(
+        ([a, b]) => hypot(a[0] - b[0], a[1] - b[1]) < 0.05,
+      );
+    else
+      edges = ordered.slice(0, Math.ceil((ordered.length * (stage + 1)) / 3));
+  }
+  for (let [p, q, seen] of edges) {
+    const short = hypot(q[0] - p[0], q[1] - p[1]) < 0.055;
+    const color = ref
+      ? seen
+        ? "#183957"
+        : "#7696b4"
+      : review
+        ? "#0baf99"
+        : sil
+          ? "#c3d2e6"
+          : seen
+            ? "#b5c8de"
+            : "#d3dfea";
     path(
       c,
-      [
-        [(w * i) / n, 0],
-        [(w * i) / n, h],
-      ],
-      "#d9ddeb",
-      1,
-    );
-    path(
-      c,
-      [
-        [0, (h * i) / n],
-        [w, (h * i) / n],
-      ],
-      "#d9ddeb",
-      1,
+      [p, q],
+      color,
+      (ref ? min(2.2, max(1.1, d * 0.007)) : review ? 1.6 : 1.2) / d,
+      seen || short ? [] : [4 / d, 3 / d],
     );
   }
-  scenes.forEach(({ faces, edges }, i) => {
-    c.save();
-    c.translate((((i % n) + 0.5) * w) / n, ((Math.floor(i / n) + 0.5) * h) / n);
-    c.scale(mirror ? -d : d, d);
-    c.beginPath();
-    c.rect(-w / n / d / 2, -h / n / d / 2, w / n / d, h / n / d);
-    c.clip();
-    if (ref || (!result && mode === 1))
-      faces.forEach((f) =>
-        path(
-          c,
-          f.ps,
-          ref ? "hsl(237 84% " + (60 + f.light * 36) + "%)" : "#e3e5f1",
-        ),
-      );
-    if (
-      ref ||
-      (!result && (mode === 0 || (mode === 1 && !faces.length))) ||
-      (result && !hidden)
-    ) {
-      for (let [p, q, seen] of edges)
-        path(
-          c,
-          [p, q],
-          ref
-            ? seen
-              ? "#353388"
-              : "#6765af"
-            : result
-              ? "#10ab99"
-              : mode === 1
-                ? "#ced1df"
-                : "#babed9",
-          (ref ? 1.85 : 1.4) / d,
-          seen && (!result || ref) ? [] : [5 / d, 4 / d],
-        );
-    }
-    if (!ref)
-      for (let l of lines) if (l.i === i) path(c, l.ps, "#25283f", l.width);
-    if (result && !ref && !hidden)
-      for (let [x, y] of result[i].miss) {
-        c.beginPath();
-        c.arc(x, y, 0.005, 0, PI * 2);
-        c.fillStyle = "#ed8047";
-        c.fill();
-      }
-    c.restore();
-  });
 }
-function select(id, i) {
-  [...$(id).children].forEach((b, j) => b.classList.toggle("active", i === j));
+function reference() {
+  const [c, w, h] = init(model),
+    d = min(w, h) * 0.96;
+  c.save();
+  c.translate(w / 2, h * 0.48);
+  c.scale(mirror ? -d : d, d);
+  drawObject(c, scenes[cell], d, "ref", step);
+  c.restore();
+  for (let [j, el] of [...$("steps").querySelectorAll("canvas")].entries()) {
+    let [ctx, W, H] = init(el),
+      D = min(W, H) * 1.15;
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(mirror ? -D : D, D);
+    drawObject(ctx, scenes[cell], D, "ref", j);
+  }
+  const locked = activeLines(cell).length;
+  $("hint").innerHTML = locked
+    ? icons.lock + "本格已锁定"
+    : icons["move-3d"] + "拖动旋转 · 落笔锁定";
+  $("number").textContent = "格 " + num(cell) + " / " + n * n;
+}
+function box(i, w = paper.clientWidth, h = paper.clientHeight, focus = zoom) {
+  let k = focus ? 1 : n,
+    x = focus ? 0 : i % n,
+    y = focus ? 0 : Math.floor(i / n);
+  return {
+    x: ((x + 0.5) * w) / k,
+    y: ((y + 0.5) * h) / k,
+    w: w / k,
+    h: h / k,
+    d: min(w, h) / k,
+  };
+}
+function ink(c, l, d) {
+  const width = max(l.width, 1.15 / d);
+  if (!l.pressure) {
+    path(c, l.ps, "#192d45", width);
+    return;
+  }
+  for (let j = 1; j < l.ps.length; j++)
+    path(
+      c,
+      [l.ps[j - 1], l.ps[j]],
+      "#192d45",
+      width * (0.32 + 1.3 * l.ps[j][2]),
+    );
+}
+function paint(c, w, h, output = false) {
+  const focus = !output && zoom;
+  for (let i = 0; i < scenes.length; i++) {
+    if (focus && i !== cell) continue;
+    let b = box(i, w, h, focus),
+      d = b.d,
+      selected = i === cell && !output,
+      space = min(5, d * 0.035);
+    c.save();
+    c.translate(b.x, b.y);
+    c.beginPath();
+    c.roundRect(
+      -b.w / 2 + space,
+      -b.h / 2 + space,
+      b.w - 2 * space,
+      b.h - 2 * space,
+      8,
+    );
+    c.fillStyle = selected ? "#f6faff" : "#fff";
+    c.fill();
+    c.strokeStyle = selected ? "#5587eb" : "#d5dfed";
+    c.lineWidth = selected ? 1.6 : 1;
+    c.setLineDash(selected ? [] : [5, 4]);
+    c.stroke();
+    c.clip();
+    let label = num(i),
+      r = result?.[i];
+    c.fillStyle = selected ? "#3262cc" : "#8fa3bb";
+    c.font = "600 " + min(15, max(10, d * 0.06)) + "px monospace";
+    c.fillText(label, -b.w / 2 + space + 7, -b.h / 2 + space + 17);
+    if (r) {
+      c.textAlign = "right";
+      c.fillStyle = !r.drawn
+        ? "#95a8be"
+        : r.score >= 80
+          ? "#06866e"
+          : "#cc6329";
+      c.fillText(
+        r.drawn ? r.score + " 分" : "未画",
+        b.w / 2 - space - 7,
+        -b.h / 2 + space + 17,
+      );
+    }
+    c.scale(mirror ? -d : d, d);
+    if ((!r || (!r.drawn && !hidden)) && mode !== 2)
+      drawObject(c, scenes[i], d, mode === 0 ? "trace" : "sil");
+    for (let l of activeLines(i)) ink(c, l, d);
+    if (r?.drawn && !hidden) {
+      drawObject(c, scenes[i], d, "review");
+      for (let [pts, color] of [
+        [r.miss, "#ef9134"],
+        [r.off, "#e54355"],
+      ]) {
+        c.fillStyle = color;
+        for (let [x, y] of pts) {
+          c.beginPath();
+          c.arc(x, y, max(0.005, 1.35 / d), 0, 2 * PI);
+          c.fill();
+        }
+      }
+    }
+    c.restore();
+  }
+}
+function redraw() {
+  paint(...init(paper));
 }
 function render() {
-  scenes = angles.map(scene);
-  paint(model, true);
-  paint(paper, false);
-  select("lessons", lesson);
+  scenes = angles.map((a) => scene(a, lesson, wire));
+  select("lessons", group());
+  select("steps", step);
+  select("grids", n - 1);
   select("modes", mode);
   select("sizes", size);
   for (let [id, on] of Object.entries({
-    pen: !eraser,
-    erase: eraser,
     wire,
     mirror,
     stylus: only,
+    pen: !eraser,
+    eraser,
+    zoom,
+    toggle: !main.classList.contains("fold"),
   }))
     $(id).classList.toggle("active", on);
+  $("serial").textContent = "NO. " + num(group());
+  $("progress").textContent =
+    new Set(lines.map((l) => l.i)).size + " / " + n * n + " 格";
   $("undo").disabled = !past.length;
   $("redo").disabled = !future.length;
-  $("layout").querySelector("span").textContent = n + " × " + n;
-  $("angles").textContent =
-    n === 1
-      ? "Y " +
-        round((angles[0][0] * 180) / PI) +
-        "°   X " +
-        round((angles[0][1] * 180) / PI) +
-        "°"
-      : "";
-  $("hint").innerHTML = lines.length
-    ? icons.lock + "已锁定视角"
-    : icons["move-3d"] + "拖动旋转模型";
-  $("advice").textContent = [
-    "观察三组棱线各自的汇聚方向。",
-    "先定中轴，再比较两端椭圆的扁率。",
-    "先找切面两端，再连接转折棱。",
-    "上下圆柱共用一条中轴线。",
-    "比较头部和胸腔的转向。",
-    "从底边向同一个灭点运笔。",
-  ][lesson];
+  $("zoom").disabled = n === 1;
+  $("zoom").innerHTML = zoom
+    ? icons["minimize-2"] + " 整张"
+    : icons["maximize-2"] + " 单格";
+  $("grade").innerHTML = result
+    ? icons.pencil + " 继续修改"
+    : icons["scan-line"] + " 核对练习";
+  $("next").innerHTML =
+    (warm?.step === 2 ? "完成热身" : "下一张") + icons["arrow-right"];
   $("warm").innerHTML =
-    icons.timer + (warm ? "热身 " + (warm.step + 1) + "/3 · 退出" : "今日热身");
-  $("feedback").hidden = !result;
-  if (!result) $("feedback").replaceChildren();
+    icons.timer + (warm ? "退出 " + (warm.step + 1) + "/3" : "今日热身");
+  $("clear").disabled = !activeLines(cell).length;
+  $("report").hidden = !result;
+  if (result) report();
+  reference();
+  redraw();
+  statusText();
+  queueDraft();
 }
-function fresh(standard = false) {
-  lines = [];
-  past = [];
+function statusText() {
+  let sec = warm ? Math.floor((Date.now() - warm.start) / 1000) : 0;
+  $("status").textContent = warm
+    ? "热身 " +
+      (warm.step + 1) +
+      "/3 · " +
+      Math.floor(sec / 60) +
+      ":" +
+      String(sec % 60).padStart(2, "0")
+    : "第 " +
+      num(cell) +
+      " 格  ·  " +
+      (result ? "点选格子查看错因" : "轻点选格，直接落笔练习") +
+      "　 M 镜像　 C 清格　 Enter 核对";
+  if (warm) $("progress").textContent = sec + " 秒";
+}
+setInterval(() => {
+  if (warm) statusText();
+}, 1000);
+
+function distance(p, a, b) {
+  let x = b[0] - a[0],
+    y = b[1] - a[1],
+    t = max(
+      0,
+      min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1)),
+    );
+  return hypot(p[0] - a[0] - t * x, p[1] - a[1] - t * y);
+}
+function save() {
+  past.push(lines.slice());
+  if (past.length > 80) past.shift();
   future = [];
   result = null;
-  drag = null;
-  angles = Array.from({ length: n * n }, (_, i) =>
-    standard && !i ? initial() : random(),
-  );
+}
+function move(from, to) {
+  if (!from.length || drag) return;
+  to.push(lines);
+  lines = from.pop();
+  result = null;
   render();
 }
-function popup(title, html) {
-  $("heading").textContent = title;
-  $("content").innerHTML = html;
-  modal.showModal();
-}
-$("closeBtn").onclick = () => modal.close();
-function replace(fn) {
-  if (!lines.length || result) return fn();
-  popup(
-    "开始新练习？",
-    '当前笔迹尚未核对，继续会清空画布。<div class="row"><button id="keep">继续画</button><button class="primary" id="discard">清空并继续</button></div>',
-  );
-  $("keep").onclick = () => modal.close();
-  $("discard").onclick = () => {
-    modal.close();
-    fn();
-  };
-}
-function bind(id, fn) {
-  [...$(id).children].forEach((b, i) => (b.onclick = () => fn(i)));
-}
-bind("lessons", (i) => {
-  if (i !== lesson)
-    replace(() => {
-      warm = null;
-      lesson = i;
-      fresh(true);
-    });
-});
-bind("modes", (i) => {
-  mode = i;
+$("undo").onclick = () => move(past, future);
+$("redo").onclick = () => move(future, past);
+$("clear").onclick = () => {
+  if (activeLines(cell).length) {
+    save();
+    lines = lines.filter((l) => l.i !== cell);
+    render();
+  }
+};
+$("restart").onclick = () => {
+  if (lines.length) {
+    save();
+    lines = [];
+    render();
+  }
+};
+function choose(i) {
+  cell = (i + n * n) % (n * n);
+  step = 2;
   render();
-});
-bind("sizes", (i) => {
-  size = i;
-  eraser = false;
+}
+$("prev").onclick = () => choose(cell - 1);
+$("forward").onclick = () => choose(cell + 1);
+$("toggle").onclick = () => {
+  main.classList.toggle("fold");
   render();
-});
-$("layout").onclick = () =>
-  replace(() => {
-    n = (n % 4) + 1;
-    fresh(true);
-  });
-$("change").onclick = () => replace(() => fresh());
-$("reset").onclick = () => replace(() => fresh(true));
+};
 $("wire").onclick = () => {
   wire = !wire;
   result = null;
@@ -429,172 +548,415 @@ $("pen").onclick = () => {
   eraser = false;
   render();
 };
-$("erase").onclick = () => {
+$("eraser").onclick = () => {
   eraser = true;
   render();
 };
-function save() {
-  past.push(lines.slice());
-  if (past.length > 80) past.shift();
-  future = [];
-  result = null;
-}
-$("clearBtn").onclick = () => {
-  if (lines.length) {
-    save();
-    lines = [];
-    render();
-  }
-};
-function move(from, to) {
-  if (!from.length || drag) return;
-  to.push(lines);
-  lines = from.pop();
-  result = null;
+$("zoom").onclick = () => {
+  zoom = !zoom;
   render();
+};
+$("reset").onclick = () => {
+  if (activeLines(cell).length)
+    return popup("视角已锁定", "清除当前格的笔迹后即可调整视角。");
+  angles[cell] = pose(cell);
+  render();
+};
+$("shuffle").onclick = () => replace(() => fresh(true));
+let camera = 0;
+$("camera").onchange = (e) => {
+  let v = e.target.selectedIndex;
+  e.target.selectedIndex = camera;
+  replace(() => {
+    camera = v;
+    e.target.selectedIndex = v;
+    fresh();
+  });
+};
+function switchTo(i) {
+  if (i === lesson) return;
+  replace(() => {
+    warm = null;
+    lesson = i;
+    wire = [0, 1, 2, 3, 4, 9].includes(i);
+    fresh();
+  });
 }
-$("undo").onclick = () => move(past, future);
-$("redo").onclick = () => move(future, past);
-function dist(p, a, b) {
-  let x = b[0] - a[0],
-    y = b[1] - a[1],
-    t = max(
-      0,
-      min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1)),
+bind("lessons", (j) => {
+  if (j !== group()) switchTo(groups[j][0]);
+  else if (groups[j].length > 1) {
+    popup(
+      "选择专项练习",
+      '<div class="row" id="choice">' +
+        groups[j].map((i) => "<button>" + names[i] + "</button>").join("") +
+        "</div>",
     );
-  return hypot(p[0] - a[0] - t * x, p[1] - a[1] - t * y);
+    bind("choice", (k) => {
+      modal.close();
+      switchTo(groups[j][k]);
+    });
+  }
+});
+$("drill").onchange = (e) => {
+  let i = +e.target.value;
+  e.target.value = lesson;
+  switchTo(i);
+};
+bind("sizes", (i) => {
+  eraser = false;
+  size = i;
+  render();
+});
+bind("modes", (i) => {
+  mode = i;
+  render();
+});
+bind("grids", (i) => {
+  if (i + 1 !== n)
+    replace(() => {
+      n = i + 1;
+      fresh();
+    });
+});
+let frame = 0;
+function schedule() {
+  if (!frame)
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      redraw();
+    });
 }
 for (let el of [paper, model]) {
-  const ref = el === model;
+  let ref = el === model;
   el.onpointerdown = (e) => {
     if (
       drag ||
       e.button !== 0 ||
-      (ref && lines.length) ||
-      (!ref && only && e.pointerType !== "pen")
+      (!ref && only && !result && e.pointerType !== "pen")
     )
       return;
-    let [w, h, d] = dims(el),
-      x = Math.floor((e.offsetX * n) / w),
-      y = Math.floor((e.offsetY * n) / h),
-      i = y * n + x;
+    let i =
+      ref || zoom
+        ? cell
+        : min(n - 1, Math.floor((e.offsetX * n) / el.clientWidth)) +
+          n * min(n - 1, Math.floor((e.offsetY * n) / el.clientHeight));
+    if (i < 0) return;
+    if (cell !== i) choose(i);
+    if (result || (ref && activeLines(i).length)) return;
     el.setPointerCapture(e.pointerId);
+    const rect = el.getBoundingClientRect(),
+      b = box(i);
     drag = {
       el,
       id: e.pointerId,
       i,
-      ox: ((x + 0.5) * w) / n,
-      oy: ((y + 0.5) * h) / n,
-      d,
+      b,
+      rect,
+      start: angles[i],
       x: e.clientX,
       y: e.clientY,
-      start: angles[i],
+      active: false,
+      origin: e,
     };
-    if (!ref) {
-      save();
-      if (!eraser)
-        lines.push({ i, width: [0.003, 0.005, 0.009][size], ps: [] });
-      el.onpointermove(e);
-      render();
-    }
+    if (ref) step = 2;
   };
-  el.onpointermove = (e) => {
-    if (!drag || drag.el !== el || drag.id !== e.pointerId) return;
-    let { i, ox, oy, d, x, y, start } = drag;
-    if (ref) {
-      angles[i] = [
-        start[0] + (e.clientX - x) * 0.012 * (mirror ? -1 : 1),
-        min(1.5, max(-1.5, start[1] + (e.clientY - y) * 0.012)),
-      ];
-      render();
+  function sample(e) {
+    let { i, b, rect } = drag;
+    let p = [
+      ((e.clientX - rect.left - b.x) / b.d) * (mirror ? -1 : 1),
+      (e.clientY - rect.top - b.y) / b.d,
+      e.pressure || 0.5,
+    ];
+    if (abs(p[0]) > b.w / 2 / b.d || abs(p[1]) > b.h / 2 / b.d) {
+      drag.out = true;
       return;
     }
-    let p = [((e.offsetX - ox) / d) * (mirror ? -1 : 1), (e.offsetY - oy) / d];
     if (eraser)
       lines = lines.filter(
         (l) =>
           l.i !== i ||
-          !l.ps.some((q, j) => j && dist(p, l.ps[j - 1], q) < 12 / d),
+          !l.ps.some((q, j) => j && distance(p, l.ps[j - 1], q) < 10 / b.d),
       );
     else {
-      let ps = lines.at(-1).ps;
-      if (!ps.length) ps.push(p);
+      if (drag.out || !drag.stroke) {
+        drag.stroke = {
+          i,
+          width: [0.0035, 0.0065, 0.011][size],
+          ps: [],
+          pressure: e.pointerType === "pen",
+        };
+        lines.push(drag.stroke);
+        drag.out = false;
+      }
+      let ps = drag.stroke.ps,
+        last = ps.at(-1);
+      if (last && hypot(last[0] - p[0], last[1] - p[1]) < 0.0008) return;
       ps.push(p);
     }
-    paint(paper, false);
+  }
+  el.onpointermove = (e) => {
+    if (drag?.el !== el || drag.id !== e.pointerId) return;
+    const { i, x, y, start } = drag;
+    if (ref) {
+      angles[i] = [
+        start[0] + (e.clientX - x) * 0.012 * (mirror ? -1 : 1),
+        max(-1.5, min(1.5, start[1] + (e.clientY - y) * 0.012)),
+        start[2],
+      ];
+      scenes[i] = scene(angles[i], lesson, wire);
+      reference();
+      schedule();
+      return;
+    }
+    if (!drag.active) {
+      if (hypot(e.clientX - x, e.clientY - y) < 1.2) return;
+      save();
+      drag.active = true;
+      sample(drag.origin);
+    }
+    let events = e.getCoalescedEvents?.();
+    for (let event of events?.length ? events : [e]) sample(event);
+    schedule();
+  };
+  el.onpointerup = (e) => {
+    if (drag?.id === e.pointerId && drag.active && !ref) sample(e);
   };
   el.onlostpointercapture = (e) => {
-    if (drag?.id === e.pointerId) {
-      drag = null;
-      render();
+    if (drag?.id !== e.pointerId) return;
+    if (!ref && eraser && !drag.active) {
+      save();
+      sample(drag.origin);
     }
+    lines = lines.filter((l) => l.ps.length > 1);
+    drag = null;
+    render();
   };
 }
-
-function samples(segments) {
-  let out = [];
+const lengthOf = ([a, b]) => hypot(b[0] - a[0], b[1] - a[1]);
+function samplePath(segments) {
+  let out = [],
+    offset = 0.003;
   for (let [p, q] of segments) {
-    let dx = q[0] - p[0],
-      dy = q[1] - p[1],
-      count = Math.ceil(hypot(dx, dy) * 140);
-    for (let i = 0; i < count; i++)
-      out.push([p[0] + (dx * i) / count, p[1] + (dy * i) / count]);
+    const len = lengthOf([p, q]);
+    for (; offset < len; offset += 0.006)
+      out.push([
+        p[0] + ((q[0] - p[0]) * offset) / len,
+        p[1] + ((q[1] - p[1]) * offset) / len,
+      ]);
+    offset -= len;
   }
   return out;
 }
+function direction([a, b]) {
+  return Math.atan2(b[1] - a[1], b[0] - a[0]);
+}
+function error(a, b) {
+  return (abs(Math.asin(sin(a - b))) * 180) / PI;
+}
 function score({ edges }, i) {
-  let strokes = lines
-    .filter((l) => l.i === i)
-    .flatMap((l) => l.ps.slice(1).map((p, j) => [l.ps[j], p]));
-  let ink = samples(strokes),
-    target = samples(edges);
-  let correct =
-    ink.filter((p) => edges.some(([a, b]) => dist(p, a, b) < 0.023)).length /
-    (ink.length || 1);
-  let miss = target.filter(
-    (p) => !strokes.some(([a, b]) => dist(p, a, b) < 0.023),
+  const strokes = activeLines(i),
+    segments = strokes.flatMap((l) =>
+      l.ps.slice(1).map((p, j) => [l.ps[j], p]),
+    );
+  const target = samplePath(edges),
+    ink = samplePath(segments),
+    tol = 0.022;
+  const off = ink.filter(
+    (p) => !edges.some(([a, b]) => distance(p, a, b) < tol),
   );
-  let coverage = 1 - miss.length / target.length;
+  const miss = target.filter(
+    (p) => !segments.some(([a, b]) => distance(p, a, b) < tol),
+  );
+  const correct = ink.length ? 1 - off.length / ink.length : 0,
+    coverage = 1 - miss.length / (target.length || 1);
+  const grade = round((200 * correct * coverage) / (correct + coverage || 1));
+  let tip = "本格未完成，先画外轮廓。";
+  if (ink.length) {
+    const long = edges.filter((e) => lengthOf(e) > 0.1);
+    let deviations = [],
+      vanish = [];
+    for (let { ps } of strokes) {
+      let a = ps[0],
+        b = ps.at(-1),
+        len = lengthOf([a, b]);
+      if (len < 0.09 || !long.length) continue;
+      const cost = ([p, q]) => distance(a, p, q) + distance(b, p, q);
+      const best = long.reduce((u, v) => (cost(u) < cost(v) ? u : v));
+      if (cost(best) < 0.25)
+        deviations.push(error(direction([a, b]), direction(best)));
+      if (lesson === 5) {
+        let v = edges[0][0];
+        vanish.push(
+          abs((b[0] - a[0]) * (v[1] - a[1]) - (b[1] - a[1]) * (v[0] - a[0])) /
+            len,
+        );
+      }
+    }
+    const mean = (arr) =>
+      arr.reduce((sum, v) => sum + v, 0) / (arr.length || 1);
+    let area = (pts) =>
+      [0, 1].map((k) => {
+        let lo = Infinity,
+          hi = -Infinity;
+        for (let p of pts) {
+          lo = min(lo, p[k]);
+          hi = max(hi, p[k]);
+        }
+        return hi - lo;
+      });
+    const region = miss.reduce(
+      (acc, [x, y]) => {
+        let j = abs(x) > abs(y) ? (x < 0 ? 0 : 1) : y < 0 ? 2 : 3;
+        acc[j]++;
+        return acc;
+      },
+      [0, 0, 0, 0],
+    );
+    let side = [mirror ? "右" : "左", mirror ? "左" : "右", "上", "下"][
+      region.indexOf(max(...region))
+    ];
+    tip =
+      grade >= 93
+        ? "结构吻合，试试切换到白纸再画一次。"
+        : coverage < 0.85
+          ? "优先检查" + side + "侧的橙色缺口，补齐后再核对。"
+          : "检查红色笔迹，减少重复描线。";
+    if (lesson === 8 || lesson === 1 || lesson === 9 || lesson === 3) {
+      const [w, h] = area(ink),
+        [W, H] = area(target);
+      if (coverage > 0.5 && h > 0 && abs(w / h - W / H) > 0.06)
+        tip =
+          "整体宽高比 " +
+          (w / h).toFixed(2) +
+          "，参考 " +
+          (W / H).toFixed(2) +
+          "。" +
+          (w / h > W / H ? "收窄轮廓。" : "适当加宽。");
+    }
+    if (long.length && lesson !== 5 && lesson !== 6 && coverage < 0.97) {
+      const missing = long.filter((edge) => {
+        const pts = samplePath([edge]);
+        return (
+          pts.filter((p) => segments.some(([a, b]) => distance(p, a, b) < tol))
+            .length <
+          pts.length * 0.45
+        );
+      });
+      if (missing.length)
+        tip = missing.length + " 条长边覆盖不足，先看" + side + "侧。";
+    }
+    if (deviations.length)
+      tip = "方向平均偏差 " + mean(deviations).toFixed(1) + "°。" + tip;
+    if (lesson === 7) {
+      const mid = edges.at(-1);
+      const pts = samplePath([mid]);
+      const covered = pts.filter((p) =>
+        segments.some(([a, b]) => distance(p, a, b) < tol),
+      ).length;
+      tip =
+        "中线覆盖 " +
+        round((100 * covered) / (pts.length || 1)) +
+        "%。" +
+        (covered < pts.length * 0.7 ? "过对角线交点画满中线。" : tip);
+    }
+    if (lesson === 6 && deviations.length > 1) {
+      const dirs = strokes
+        .filter((l) => lengthOf([l.ps[0], l.ps.at(-1)]) > 0.09)
+        .map((l) => direction([l.ps[0], l.ps.at(-1)]));
+      const spread = mean(dirs.map((a) => error(a, dirs[0])));
+      tip = "与第一笔平均夹角 " + spread.toFixed(1) + "°。" + tip;
+    }
+    if (vanish.length)
+      tip =
+        "射线延长后，平均偏离灭点 " +
+        (mean(vanish) * 100).toFixed(1) +
+        "% 格宽（按短边）。" +
+        (mean(vanish) > 0.04 ? "瞄准同一点再运笔。" : tip);
+  }
   return {
-    miss,
-    score: round((200 * correct * coverage) / (correct + coverage || 1)),
-    coverage: round(coverage * 100),
+    drawn: ink.length > 0,
+    score: grade,
     correct: round(correct * 100),
+    coverage: round(coverage * 100),
+    off,
+    miss,
+    tip,
   };
 }
-function picture(width = 1600) {
-  let c = document.createElement("canvas"),
+const avg = (k) => round(result.reduce((s, r) => s + r[k], 0) / result.length);
+function report() {
+  const r = result[cell];
+  $("report").innerHTML =
+    "<b>总分 " +
+    avg("score") +
+    "</b><div>格 " +
+    num(cell) +
+    " · " +
+    r.score +
+    " 分<br>贴线 " +
+    r.correct +
+    "%　覆盖 " +
+    r.coverage +
+    "%</div><span>" +
+    r.tip +
+    '</span><button id="overlay">' +
+    (hidden ? "显示" : "隐藏") +
+    "批改</button>";
+  $("overlay").onclick = () => {
+    hidden = !hidden;
+    render();
+  };
+}
+
+function picture(width = 2200) {
+  const c = document.createElement("canvas"),
     ctx = c.getContext("2d"),
-    w = width / 2,
-    h = round((w * paper.clientHeight) / paper.clientWidth);
+    h = round(width * 0.73);
   c.width = width;
-  c.height = h + width * 0.064;
+  c.height = h + round(width * 0.08);
   ctx.fillStyle = "white";
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.fillStyle = "#f1f2fc";
-  ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(model, 0, 0, w, h);
-  ctx.drawImage(paper, w, 0, w, h);
-  ctx.fillStyle = "#353668";
-  ctx.font = width * 0.022 + "px sans-serif";
+  ctx.fillRect(0, 0, width, c.height);
+  ctx.fillStyle = "#1b344d";
+  ctx.font = "600 " + width * 0.029 + "px system-ui";
   ctx.fillText(
     "形准   /   " +
-      lessons[lesson] +
-      (result ? "     " + avg("score") + " 分" : ""),
+      names[lesson] +
+      "      " +
+      n +
+      "×" +
+      n +
+      (result ? "      " + avg("score") + " 分" : ""),
     width * 0.03,
-    h + width * 0.042,
+    width * 0.05,
   );
+  ctx.translate(0, width * 0.08);
+  ctx.lineCap = ctx.lineJoin = "round";
+  paint(ctx, width, h, true);
   return c;
 }
-function download(url) {
+function download(c) {
   let a = document.createElement("a");
-  a.href = url;
+  a.href = c.toDataURL();
   a.download = "形准-" + Date.now() + ".png";
   a.click();
 }
-$("exportBtn").onclick = () => download(picture().toDataURL());
-const avg = (k) => round(result.reduce((s, r) => s + r[k], 0) / result.length);
-let records = [];
+$("export").onclick = () => download(picture());
+$("transparent").onclick = () => {
+  const c = document.createElement("canvas"),
+    ctx = c.getContext("2d");
+  c.width = c.height = 1800;
+  ctx.translate(900, 900);
+  ctx.scale(mirror ? -2000 : 2000, 2000);
+  for (let [p, q, seen] of scenes[cell].edges)
+    path(
+      ctx,
+      [p, q],
+      seen ? "#18304a" : "#7892ab",
+      0.003,
+      seen ? [] : [0.008, 0.006],
+    );
+  download(c);
+};
 try {
   records = JSON.parse(localStorage.getItem("formpractice-v1") || "[]");
 } catch {}
@@ -608,140 +970,236 @@ function persist() {
 }
 $("grade").onclick = () => {
   if (drag) return;
-  if (!lines.length) {
-    popup(
-      "还没有笔迹",
-      only
-        ? "请用手写笔绘制，或关闭「仅用笔」。"
-        : "请先在练习画布上画出模型的结构线。",
-    );
-    return;
-  }
   if (result) {
-    $("overlay").click();
+    result = null;
+    render();
     return;
   }
-  result = scenes.map(score);
+  if (!lines.length)
+    return popup(
+      "还没有笔迹",
+      only ? "请用手写笔绘制，或关闭仅用笔。" : "先在练习格里画几笔，再核对。",
+    );
   hidden = false;
+  result = scenes.map(score);
+  const drawn = result
+    .map((r, i) => [i, r.score])
+    .filter(([i]) => activeLines(i).length);
+  cell = drawn.sort((a, b) => a[1] - b[1])[0][0];
   render();
-  let scoreValue = avg("score");
   records.unshift({
     time: Date.now(),
     lesson,
-    score: scoreValue,
-    img: picture(480).toDataURL("image/webp", 0.78),
+    score: avg("score"),
+    img: picture(720).toDataURL("image/webp", 0.78),
   });
   records.length = min(60, records.length);
-  let saved = persist();
-  let worst = result.indexOf(
-    result.reduce((a, b) => (a.score < b.score ? a : b)),
-  );
-  $("feedback").innerHTML =
-    "<b>" +
-    scoreValue +
-    " 分</b><span>贴线率 " +
-    avg("correct") +
-    "%　覆盖率 " +
-    avg("coverage") +
-    "%<br>青色为参考线，橙色为未覆盖部分。" +
-    (n > 1 ? "优先检查第 " + (worst + 1) + " 格。" : "") +
-    (saved ? "" : "本次仅保存在内存中。") +
-    '</span><button id="overlay">隐藏批改</button><button class="primary" id="next">' +
-    (warm && warm.step === 2 ? "完成热身" : "下一张") +
-    "</button>";
-  $("overlay").onclick = () => {
-    hidden = !hidden;
-    paint(paper, false);
-    $("overlay").textContent = hidden ? "显示批改" : "隐藏批改";
-  };
-  $("next").onclick = () => {
-    if (warm) {
-      warm.scores.push(scoreValue);
-      warm.step++;
-      if (warm.step === 3) {
-        popup(
-          "已完成今日热身",
-          "控笔、圆柱、方块三轮得分为 " + warm.scores.join("、") + " 分。",
-        );
-        warm = null;
-      } else lesson = [5, 1, 0][warm.step];
-    }
-    fresh();
-  };
-  if (innerWidth < 700) $("feedback").scrollIntoView({ block: "nearest" });
+  storeDraft();
+  if (!persist())
+    popup("本地空间不足", "本次记录仅保存在当前页面，请导出图片。");
 };
 $("warm").onclick = () =>
   replace(() => {
     if (warm) warm = null;
     else {
-      warm = { step: 0, scores: [] };
+      warm = { step: 0, start: Date.now(), scores: [] };
+      lesson = 6;
+      wire = false;
       n = 1;
-      lesson = 5;
+      mode = 0;
     }
-    fresh(true);
+    fresh();
   });
-$("historyBtn").onclick = () => {
-  let days = Array.from({ length: 30 }, (_, i) => {
+$("next").onclick = () => {
+  if (warm) {
+    if (!result) return popup("先核对本轮练习", "完成核对后再进入下一步。");
+    warm.scores.push(avg("score"));
+    warm.step++;
+    if (warm.step === 3) {
+      popup(
+        "今日热身完成",
+        "用时 " +
+          round((Date.now() - warm.start) / 1000) +
+          " 秒。<p>排线、椭圆、方块分别得到 " +
+          warm.scores.join("、") +
+          " 分。</p>",
+      );
+      warm = null;
+    } else {
+      lesson = warm.step === 1 ? 8 : 0;
+      wire = lesson === 0;
+    }
+    fresh();
+    return;
+  }
+  replace(() => fresh(true));
+};
+$("archive").onclick = () => {
+  const day = (t) => new Date(t).toLocaleDateString();
+  const days = Array.from({ length: 30 }, (_, i) => {
     let d = new Date();
     d.setDate(d.getDate() + i - 29);
-    return d.toLocaleDateString();
+    return day(d);
   });
+  const practiced = new Set(records.map((r) => day(r.time)));
+  let streak = 0;
+  for (let d of [...days].reverse()) {
+    if (!practiced.has(d)) break;
+    streak++;
+  }
   popup(
     "练习档案",
-    "本机最近 " +
+    "最近 30 天 · 已练 " +
+      days.filter((d) => practiced.has(d)).length +
+      " 天　连续 " +
+      streak +
+      " 天　保留 " +
       records.length +
-      ' 次核对 · 最多保留 60 次<br>近 30 天练习记录<div class="heat">' +
+      ' / 60 次<div class="heat">' +
       days
         .map(
           (d) =>
             '<div title="' +
             d +
             '" class="' +
-            (records.some((r) => new Date(r.time).toLocaleDateString() === d)
-              ? "done"
-              : "") +
+            (practiced.has(d) ? "done" : "") +
             '"></div>',
         )
         .join("") +
-      "</div>" +
-      (records.length
-        ? "点击记录展开作业图"
-        : "核对练习后，作业图会自动保存在此浏览器。"),
+      '</div><div class="row"><span>勾选两次练习生成对比图</span><button id="compare" disabled>导出对比</button></div>',
   );
+  let picked = [];
   for (let r of records) {
-    let item = document.createElement("details"),
+    let row = document.createElement("div"),
+      check = document.createElement("input"),
+      item = document.createElement("details"),
       summary = document.createElement("summary"),
-      img = new Image();
+      img = new Image(),
+      del = document.createElement("button");
+    row.className = "row";
+    check.type = "checkbox";
+    item.className = "grow";
     summary.textContent =
       new Date(r.time).toLocaleString() +
       "　" +
-      lessons[r.lesson] +
+      names[r.lesson] +
       "　" +
       r.score +
       " 分";
     img.src = r.img;
-    item.append(summary, img);
-    $("content").append(item);
+    del.textContent = "删除本条";
+    del.onclick = () => {
+      if (confirm("删除这条本地记录？")) {
+        records = records.filter((x) => x !== r);
+        persist();
+        modal.close();
+        $("archive").click();
+      }
+    };
+    check.onchange = () => {
+      if (check.checked && picked.length >= 2) {
+        check.checked = false;
+        return;
+      }
+      picked = check.checked
+        ? [...picked, img]
+        : picked.filter((x) => x !== img);
+      $("compare").disabled = picked.length !== 2;
+    };
+    item.append(summary, img, del);
+    row.append(check, item);
+    $("content").append(row);
   }
+  $("compare").onclick = async () => {
+    const c = document.createElement("canvas"),
+      ctx = c.getContext("2d");
+    await Promise.all(picked.map((im) => im.decode()));
+    c.width = 900;
+    c.height = picked.reduce(
+      (s, im) => s + round((900 * im.height) / im.width),
+      0,
+    );
+    let y = 0;
+    for (let im of picked) {
+      let h = round((900 * im.height) / im.width);
+      ctx.drawImage(im, 0, y, 900, h);
+      y += h;
+    }
+    download(c);
+  };
 };
+$("help").onclick = () =>
+  popup(
+    "练习指南",
+    "<b>选格与示范</b><p>点格子选中，拖动参考模型旋转。落笔后锁定这一格。点击分步小图看结构，也可用单格模式放大。多项目课程可点标题切换。</p><b>核对与修正</b><p>青绿为参考、橙色为漏画、红色为偏离。点格子查看错因，继续修改后可再核对。画穿开启时，虚线也要画。总分计算所有格，未画的格子记零分。</p><b>快捷键</b><p>R 换角度　M 镜像　C 清当前格　N 下一张　Enter 核对或修改　方向键切格　Ctrl+Z 撤销</p>档案只存在本浏览器，重要作品请导出。",
+  );
 window.onkeydown = (e) => {
-  if (
-    modal.open ||
-    drag ||
-    e.repeat ||
-    (e.target.tagName === "BUTTON" &&
-      e.key === "Enter" &&
-      e.target.matches(":focus-visible"))
-  )
-    return;
+  if (modal.open || drag || e.repeat || e.target.tagName === "SELECT") return;
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   let id =
     e.ctrlKey || e.metaKey
-      ? { z: "undo", y: "redo" }[e.key]
-      : { r: "change", m: "mirror", Enter: "grade" }[e.key];
+      ? { z: "undo", y: "redo" }[key]
+      : {
+          r: "shuffle",
+          m: "mirror",
+          c: "clear",
+          n: "next",
+          ArrowLeft: "prev",
+          ArrowRight: "forward",
+          Enter: "grade",
+        }[key];
   if (id) {
     e.preventDefault();
     $(id).click();
   }
 };
-window.onresize = render;
-fresh(true);
+const draftKey = "xingzhun-draft-v2";
+let saveTimer;
+function storeDraft() {
+  try {
+    if (!lines.length || result) localStorage.removeItem(draftKey);
+    else
+      localStorage.setItem(
+        draftKey,
+        JSON.stringify({
+          lesson,
+          n,
+          cell,
+          mode,
+          wire,
+          mirror,
+          angles,
+          lines,
+          camera,
+          phase,
+        }),
+      );
+  } catch {}
+}
+function queueDraft() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(storeDraft, 400);
+}
+window.addEventListener("pagehide", storeDraft);
+function resume() {
+  let data;
+  try {
+    data = JSON.parse(localStorage.getItem(draftKey));
+  } catch {}
+  if (
+    !data?.lines?.length ||
+    !names[data.lesson] ||
+    data.angles?.length !== data.n * data.n
+  )
+    return fresh();
+  ({ lesson, n, mode, wire, mirror, camera } = data);
+  $("camera").selectedIndex = camera;
+  fresh();
+  ({ angles, lines, cell, phase } = data);
+  render();
+}
+resume();
+new ResizeObserver(() => {
+  reference();
+  redraw();
+}).observe(paper);

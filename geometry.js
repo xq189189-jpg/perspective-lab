@@ -1,0 +1,256 @@
+function scene([a, b, roll = 0], lesson, wire) {
+  let faces = [],
+    edges = [],
+    points = [];
+  function project([x, y, z]) {
+    let X = x * cos(a) + z * sin(a),
+      Z = z * cos(a) - x * sin(a),
+      Y = y * cos(b) + Z * sin(b),
+      D = Z * cos(b) - y * sin(b),
+      f = 7 / (7 - D);
+    let p = [X * f, Y * f, D];
+    points.push(p);
+    return p;
+  }
+  let boundary;
+  function prism(profile, top, bottom, curve = false) {
+    if (points.length) boundary = [points.length, faces.length, edges.length];
+    const rings = [top, bottom].map((y) =>
+        profile.map(([x, z]) => project([x, y, z])),
+      ),
+      N = profile.length;
+    let visible = [];
+    function face(ps, light) {
+      let area = ps.reduce((s, [x, y], i) => {
+        let q = ps[(i + 1) % ps.length];
+        return s + x * q[1] - y * q[0];
+      }, 0);
+      if (area <= 0) return false;
+      faces.push({
+        ps,
+        light,
+        z: ps.reduce((s, p) => s + p[2], 0) / ps.length,
+      });
+      return true;
+    }
+    let caps = [face(rings[0], 0.91), face([...rings[1]].reverse(), 0.45)];
+    for (let i = 0; i < N; i++) {
+      let j = (i + 1) % N,
+        [u, v] = rings;
+      visible.push(
+        face(
+          [u[j], u[i], v[i], v[j]],
+          0.52 + 0.32 * cos(a - (2 * PI * (i + 0.5)) / N + (curve ? 2.35 : 0)),
+        ),
+      );
+    }
+    for (let i = 0; i < N; i++) {
+      let j = (i + 1) % N,
+        k = (i + N - 1) % N;
+      rings.forEach((r, t) => edges.push([r[i], r[j], visible[i] || caps[t]]));
+      if (!curve || visible[i] !== visible[k])
+        edges.push([rings[0][i], rings[1][i], visible[i] || visible[k]]);
+    }
+  }
+  const square = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ];
+  function cylinder(r, t, h) {
+    prism(
+      Array.from({ length: 96 }, (_, i) => [
+        r * cos((i * PI) / 48),
+        r * sin((i * PI) / 48),
+      ]),
+      t,
+      h,
+      true,
+    );
+  }
+  if (lesson === 0) prism(square, -1, 1);
+  if (lesson === 1) cylinder(0.91, -1.16, 1.16);
+  if (lesson === 2)
+    prism(
+      [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [0.05, 1],
+        [-1, 0.05],
+      ],
+      -1,
+      1,
+    );
+  if (lesson === 3) {
+    cylinder(1, -0.12, 1);
+    cylinder(0.55, -1.15, -0.12);
+  }
+  if (lesson === 4) {
+    prism(
+      square.map(([x, z]) => [x * 0.86, z * 0.55]),
+      -0.17,
+      1.16,
+    );
+    a += 0.42;
+    prism(
+      square.map(([x, z]) => [x * 0.47, z * 0.47]),
+      -1.4,
+      -0.41,
+    );
+  }
+  if (lesson === 5) {
+    let vp = [0.68 * sin(a), -0.7 + b * 0.22];
+    points.push(vp);
+    for (let i = -3; i <= 3; i++) {
+      let p = [i * 0.38, 1];
+      points.push(p);
+      edges.push([vp, p, true]);
+    }
+  }
+  const loop = (ps, closed = true, visible = () => true) => {
+    for (let j = 0; j < ps.length - (closed ? 0 : 1); j++)
+      edges.push([ps[j], ps[(j + 1) % ps.length], visible(ps[j])]);
+  };
+  const circle = (fn) =>
+    Array.from({ length: 96 }, (_, j) => fn((j * PI) / 48));
+  if (lesson === 6) {
+    for (let j = -3; j <= 3; j++) {
+      let p = [-1, j * 0.24],
+        q = [1, j * 0.24];
+      points.push(p, q);
+      edges.push([p, q, true]);
+    }
+    roll += a - 0.6;
+  }
+  if (lesson === 7) {
+    let ps = square.map(([x, z]) => project([x, z, 0]));
+    faces.push({ ps, light: 0.82 });
+    loop(ps);
+    edges.push([project([0, -1, 0]), project([0, 1, 0]), true]);
+  }
+  if (lesson === 8) {
+    let ps = circle((t) => [cos(t), sin(t) * (0.14 + 0.8 * abs(sin(b)))]);
+    points.push(...ps);
+    loop(ps);
+    faces.push({ ps, light: 0.8 });
+    roll += a - 0.6;
+  }
+  if (lesson === 9 || lesson === 10) {
+    let r = 7 / Math.sqrt(48);
+    let ps = circle((t) => [r * cos(t), r * sin(t)]);
+    points.push(...ps);
+    faces.push({ ps, light: 0.85 });
+    loop(ps);
+    let front = (p) => p[2] >= 1 / 7;
+    loop(
+      circle((t) => project([0, sin(t), cos(t)])),
+      true,
+      front,
+    );
+    loop(
+      circle((t) => project([cos(t), 0, sin(t)])),
+      true,
+      front,
+    );
+    if (lesson === 10) {
+      let side = sin(a) > 0 ? -1 : 1;
+      loop(circle((t) => project([side * 0.8, 0.6 * sin(t), 0.6 * cos(t)])));
+      loop(
+        [
+          [-0.8, 0.32, 0.3],
+          [-0.52, 1.05, 0.59],
+          [-0.2, 1.32, 0.72],
+          [0.2, 1.32, 0.72],
+          [0.52, 1.05, 0.59],
+          [0.8, 0.32, 0.3],
+        ].map(project),
+        false,
+      );
+      loop(
+        [
+          [0, 0, 1],
+          [0, 0.67, 0.9],
+          [0, 1.32, 0.72],
+        ].map(project),
+        false,
+      );
+    }
+  }
+  for (let p of points) {
+    const [x, y] = p;
+    p[0] = x * cos(roll) - y * sin(roll);
+    p[1] = x * sin(roll) + y * cos(roll);
+  }
+  let bounds = [0, 1].map((i) => {
+    let v = points.map((p) => p[i]);
+    return [(max(...v) + min(...v)) / 2, max(...v) - min(...v)];
+  });
+  let scale = 0.7 / max(...bounds.map((x) => x[1]));
+  for (let p of points)
+    for (let i = 0; i < 2; i++) p[i] = (p[i] - bounds[i][0]) * scale;
+  // Split the rear solid's edges at the front silhouette.
+  if (boundary) {
+    const [np, nf, ne] = boundary,
+      upperFront = -7 * sin(b) < (lesson === 3 ? -0.12 : -0.29);
+    const front = upperFront ? points.slice(np) : points.slice(0, np);
+    if (!upperFront) faces = faces.slice(nf).concat(faces.slice(0, nf));
+    const rear = upperFront ? edges.slice(0, ne) : edges.slice(ne);
+    edges = upperFront ? edges.slice(ne) : edges.slice(0, ne);
+    const cross = (a, b, p) =>
+      (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    function chain(list) {
+      let h = [];
+      for (let p of list) {
+        while (h.length > 1 && cross(h.at(-2), h.at(-1), p) <= 0) h.pop();
+        h.push(p);
+      }
+      h.pop();
+      return h;
+    }
+    front.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const hull = chain(front).concat(chain(front.reverse()));
+    for (let [p, q, on] of rear) {
+      let lo = 0,
+        hi = 1;
+      for (let j = 0; j < hull.length; j++) {
+        const u = hull[j],
+          v = hull[(j + 1) % hull.length],
+          a = cross(u, v, p),
+          b = cross(u, v, q);
+        if (a < 0 && b < 0) {
+          hi = -1;
+          break;
+        }
+        if (a < 0) lo = max(lo, a / (a - b));
+        if (b < 0) hi = min(hi, a / (a - b));
+      }
+      if (lo >= hi) {
+        edges.push([p, q, on]);
+        continue;
+      }
+      const at = (t) => [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])];
+      if (lo > 0) edges.push([p, at(lo), on]);
+      edges.push([at(lo), at(hi), false]);
+      if (hi < 1) edges.push([at(hi), q, on]);
+    }
+  }
+  return {
+    faces,
+    edges: edges.filter((e) => wire || e[2]),
+  };
+}
+function path(c, ps, color, w = 0, dash = []) {
+  c.beginPath();
+  ps.forEach(([x, y]) => c.lineTo(x, y));
+  if (w) {
+    c.lineWidth = w;
+    c.strokeStyle = color;
+    c.setLineDash(dash);
+    c.stroke();
+  } else {
+    c.fillStyle = color;
+    c.fill();
+  }
+}
