@@ -353,13 +353,14 @@ function drawObject(c, s, d, type, stage = 2) {
 }
 function reference() {
   if (course) {
-    if (mode === 6 || mode === 7) {
+    if ([6, 7, 10, 12].includes(mode)) {
       const [c, w, h] = init(model),
         d = min(w, h);
       c.translate(w / 2, h / 2);
       c.scale(d, d);
       drawGrid(c, d);
-      if (mode === 6) drawObject(c, scenes[0], d, "ref");
+      if (mode === 12) paintArrangement(c, d, course.task.objects);
+      else if (mode === 6 || mode === 10) drawObject(c, scenes[0], d, "ref");
       else
         path(
           c,
@@ -403,19 +404,14 @@ function box(i, w = paper.clientWidth, h = paper.clientHeight, focus = zoom) {
     d: min(w, h) / k,
   };
 }
-function ink(c, l, d) {
+function ink(c, l, d, color = "#192d45") {
   const width = max(l.width, 1.15 / d);
   if (!l.pressure) {
-    path(c, l.ps, "#192d45", width);
+    path(c, l.ps, color, width);
     return;
   }
   for (let j = 1; j < l.ps.length; j++)
-    path(
-      c,
-      [l.ps[j - 1], l.ps[j]],
-      "#192d45",
-      width * (0.32 + 1.3 * l.ps[j][2]),
-    );
+    path(c, [l.ps[j - 1], l.ps[j]], color, width * (0.32 + 1.3 * l.ps[j][2]));
 }
 function paint(c, w, h, output = false, onlyCell = null) {
   const focus = !output && zoom;
@@ -462,12 +458,13 @@ function paint(c, w, h, output = false, onlyCell = null) {
       );
     }
     c.scale(mirror ? -d : d, d);
-    if (course) drawPrompt(c, d);
+    if (course) drawPrompt(c, d, output);
     else if ((!r || (!r.drawn && !hidden)) && mode !== 2)
       drawObject(c, scenes[i], d, mode === 0 ? "trace" : "sil");
     if (lesson === 7 && r?.drawn && !hidden)
       drawObject(c, scenes[i], d, "review");
-    for (let l of activeLines(i)) ink(c, l, d);
+    if (course?.free) drawStudioInk(c, d, lines);
+    else for (let l of activeLines(i)) ink(c, l, d);
     if ((r?.drawn || (course && r)) && !hidden) {
       if (course) {
         for (const [a, b] of course.task.target)
@@ -495,7 +492,7 @@ function redraw() {
 }
 function render() {
   scenes = angles.map((a) => scene(a, lesson, wire));
-  if (course) course.task = makeTask(scenes[0], mode, angles[0]);
+  if (course) course.task = makeTask(scenes[0], mode, angles[0], lesson);
   select("lessons", group());
   select("steps", step);
   select("grids", n - 1);
@@ -548,7 +545,13 @@ function render() {
     $("roundName").textContent = warm.step + 1 + "/3 · " + names[lesson];
   $("warm").innerHTML =
     icons.timer + (warm ? "退出 " + (warm.step + 1) + "/3" : "今日热身");
-  $("clear").disabled = !activeLines(cell).length;
+  $("layers").hidden = !course?.free;
+  $("clear").innerHTML =
+    icons["trash-2"] +
+    (course?.free ? (course.rough ? " 清草稿" : " 清线稿") : " 清当前格");
+  $("clear").disabled = !activeLines(cell).some(
+    (l) => !course?.free || !!l.rough === course.rough,
+  );
   $("reroll").disabled = !!result || !!activeLines(cell).length;
   $("reroll").title = $("reroll").disabled
     ? "修改并清空本格后可随机换角度"
@@ -626,7 +629,9 @@ $("redo").onclick = () => move(future, past);
 $("clear").onclick = () => {
   if (activeLines(cell).length) {
     save();
-    lines = lines.filter((l) => l.i !== cell);
+    lines = lines.filter(
+      (l) => l.i !== cell || (course?.free && !!l.rough !== course.rough),
+    );
     render();
   }
 };
@@ -921,11 +926,19 @@ for (let el of [paper, model]) {
       return;
     }
     if (drag.erasing) {
-      lines = Brush.erase(lines, i, drag.lastRub || p, p, b.d);
+      lines = Brush.erase(
+        lines,
+        i,
+        drag.lastRub || p,
+        p,
+        b.d,
+        course?.free ? course.rough : null,
+      );
       drag.lastRub = p;
     } else {
       if (drag.out || !drag.stroke) {
         drag.stroke = {
+          ...(course?.free && course.rough ? { rough: true } : {}),
           i,
           width: [0.0035, 0.0065, 0.011][size],
           ps: [],
@@ -1301,6 +1314,11 @@ $("transparent").onclick = () => {
 $("grade").onclick = () => {
   if (drag) return;
   if (course && course.phase === "look") return finishLooking();
+  if (course?.free) {
+    course.ghost = !course.ghost;
+    render();
+    return;
+  }
   if (course && result) return retryPractice();
   if (result) {
     previousScores = result.map((x) => (x.drawn ? x.score : null));
@@ -1344,7 +1362,7 @@ $("grade").onclick = () => {
   try {
     record.sheet = editableSheet();
   } catch {
-    popup("笔迹超出限制", "这次核对只保留作业图与题目角度，建议另存透明笔迹。");
+    popup("笔迹超出限制", "这次核对只保留作业图与参考角度，建议另存透明笔迹。");
   }
   storeDraft();
   library.save(record).then((saved) => {
@@ -1461,7 +1479,7 @@ $("next").onclick = () => {
 $("help").onclick = () =>
   popup(
     "练习指南",
-    "<b>选格与示范</b><p>默认随机机位。换角度会刷新整张纸，点「换本格」只更换选中的空格。点格子选中，拖动参考模型旋转。落笔后锁定这一格。点击分步小图看结构，也可用单格模式放大。多项目课程可点标题切换。</p><b>核对与修正</b><p>青绿为参考、橙色为漏画、红色为偏离。点格子查看错因，继续修改后可再核对。画穿开启时，虚线也要画。均分只统计已画的格子，完成格数单独显示。结构练习可点「分项批改」检查各部件的覆盖率。使用「重练本格」可在原角度再试一次，核对后查看分数变化。</p><b>画笔和作品</b><p>点画笔栏的调节图标设置防抖、压感和橡皮半径。橡皮可局部擦除或按整笔删除。双指轻点撤销，三指轻点重做。导出旁的箭头可保存透明笔迹或可编辑的练习文件。新版档案可点「继续画」恢复笔迹。</p><b>快捷键</b><p>B 画笔　E 橡皮　R 换角度　M 镜像　C 清当前格　N 下一张　Enter 核对或修改　方向键切格　Ctrl+Z 撤销</p>档案只存在本浏览器，重要作品请导出。",
+    "<b>自由连画</b><p>进入专项训练，选练法，画纸设为自由连画。按 L 在草稿和线稿之间切换，G 显示网格，Enter 叠图对照，左右键翻页。保存笔迹会保留当前画纸的两层。退出前请逐张保存。</p><b>选格与示范</b><p>默认随机机位。换角度会刷新整张纸，点「换本格」只更换选中的空格。点格子选中，拖动参考模型旋转。落笔后锁定这一格。点击分步小图看结构，也可用单格模式放大。多项目课程可点标题切换。</p><b>核对与修正</b><p>青绿为参考、橙色为漏画、红色为偏离。点格子查看错因，继续修改后可再核对。画穿开启时，虚线也要画。均分只统计已画的格子，完成格数单独显示。结构练习可点「分项批改」检查各部件的覆盖率。使用「重练本格」可在原角度再试一次，核对后查看分数变化。</p><b>画笔和作品</b><p>点画笔栏的调节图标设置防抖、压感和橡皮半径。橡皮可局部擦除或按整笔删除。双指轻点撤销，三指轻点重做。导出旁的箭头可保存透明笔迹或可编辑的练习文件。新版档案可点「继续画」恢复笔迹。</p><b>快捷键</b><p>B 画笔　E 橡皮　R 换角度　M 镜像　C 清当前格　N 下一张　Enter 核对或修改　方向键切格　Ctrl+Z 撤销</p>档案只存在本浏览器，重要作品请导出。",
   );
 window.onkeydown = (e) => {
   if (e.key === "Escape" && drag) {
@@ -1490,6 +1508,16 @@ window.onkeydown = (e) => {
           ArrowRight: "forward",
           Enter: "grade",
         }[key];
+  if (course?.free) {
+    if (id === "prev") id = "prevPage";
+    if (id === "forward") id = "next";
+    if (key === "g") id = "gridPractice";
+    if (key === "l") {
+      e.preventDefault();
+      $("inkLayer").children[course.rough ? 1 : 0].click();
+      return;
+    }
+  }
   if (
     course &&
     (id === "shuffle" || id === "mirror" || id === "prev" || id === "forward")
@@ -1559,6 +1587,7 @@ function resume() {
 }
 setupPractice();
 resume();
+if (location.hash === "#practice") openPractice();
 new ResizeObserver(() => {
   reference();
   redraw();

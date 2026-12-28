@@ -111,11 +111,11 @@ const Brush = (() => {
     }
     if (end - start > 1e-8) return [start, end];
   }
-  function erase(lines, i, a, b, scale) {
+  function erase(lines, i, a, b, scale, rough = null) {
     const next = [];
     let edited = false;
     for (const stroke of lines) {
-      if (stroke.i !== i) {
+      if (stroke.i !== i || (rough !== null && !!stroke.rough !== rough)) {
         next.push(stroke);
         continue;
       }

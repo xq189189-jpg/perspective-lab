@@ -18,7 +18,7 @@ const practices = [
   ],
   [
     "限时速写",
-    "对照参考画出所有可见线，倒计时结束自动核对。",
+    "对照参考画出所有可见线，跟随倒计时练节奏。",
     "M27 18A11 11 0 1 1 5 18A11 11 0 1 1 27 18M12 3H20M16 3V7M16 11V18L21 21",
   ],
   [
@@ -30,6 +30,26 @@ const practices = [
     "一笔连线",
     "从 1 开始，按编号用直线一笔连到最后。",
     "M5 23L12 6 20 26 28 9M4 23H6M11 6H13M19 26H21M27 9H29",
+  ],
+  [
+    "画穿补线",
+    "依据可见轮廓，补出被遮住的背面棱线和弧线。",
+    "M3 10L16 3 29 10V23L16 30 3 23ZM3 10L16 17 29 10M16 17V30M16 3V7M16 11V14M3 23L7 21M11 19L13 18M29 23L25 21M21 19L19 18",
+  ],
+  [
+    "旋转临摹",
+    "观察参考，在画板上转过指定角度重画。",
+    "M26 13A11 11 0 1 0 25 23M20 10L26 14 29 7M11 22L11 11 21 22Z",
+  ],
+  [
+    "定点椭圆",
+    "以橙点为长短轴的端点，流畅地画出三组椭圆。",
+    "M30 16A14 8 0 1 1 2 16A14 8 0 1 1 30 16M16 4V12M16 20V28M1 16H6M26 16H31",
+  ],
+  [
+    "组合静物",
+    "从大轮廓入手，临摹三个物体的比例和遮挡关系。",
+    "M4 15L12 3 20 15M2 17L9 14 16 17 9 20ZM2 17V25L9 28 16 25V17M9 20V28M18 12Q23 7 29 12V25Q23 29 18 25ZM18 12Q23 16 29 12",
   ],
 ];
 let course = null;
@@ -59,11 +79,12 @@ function outline(edges) {
   }
   return chain(pts).concat(chain(pts.reverse()));
 }
-function makeTask({ edges }, kind, angle) {
+function makeTask({ edges }, kind, angle, subject) {
   const target = [],
     given = [],
     dots = [];
   const task = { target, given, dots };
+  if (kind >= 9) return studioTask(task, edges, kind, angle, subject);
   if (kind === 4) {
     // Group adjacent pieces by polar angle so curves count by length, not vertex count.
     const order = ([a, b]) =>
@@ -155,8 +176,14 @@ function drawGrid(c, d) {
     );
   }
 }
-function drawPrompt(c, d) {
-  drawGrid(c, d);
+function drawPrompt(c, d, output) {
+  if (!output) drawGrid(c, d);
+  if (!output && course.ghost && course.phase !== "look") {
+    c.save();
+    c.globalAlpha = Number($("ghostAlpha").value) / 100;
+    for (const [a, b] of course.task.target) path(c, [a, b], "#079e89", 2 / d);
+    c.restore();
+  }
   const { given, dots } = course.task;
   if (course.phase === "look") {
     drawObject(c, scenes[0], d, "ref");
@@ -175,7 +202,7 @@ function drawPrompt(c, d) {
     );
   for (const [a, b] of given) path(c, [a, b], "#3267af", 2 / d);
   dots.forEach((p, j) => {
-    if (mode === 4) return marker(c, p, d, "#ea8136", 4);
+    if (mode === 4 || mode === 11) return marker(c, p, d, "#ea8136", 4);
     const radius = min(13, d * 0.035);
     c.beginPath();
     c.arc(p[0], p[1], radius / d, 0, 2 * PI);
@@ -241,7 +268,7 @@ function openPractice() {
     "专项训练",
     '<div id="activities">' +
       buttons +
-      '</div><div id="plan"><label>练法<select id="kind"><option value="0">混合闯关</option>' +
+      '</div><div id="plan"><label>练法<select id="kind"><option value="0">混合练习</option>' +
       practices
         .map(
           ([name], i) =>
@@ -252,18 +279,20 @@ function openPractice() {
       practicePool
         .map((i) => '<option value="' + i + '">' + names[i] + "</option>")
         .join("") +
-      '</select></label><label>题量<select id="rounds"><option>3</option><option>5</option><option selected>6</option><option>10</option></select></label><label id="memoryTime">观察时间<select id="observe"><option value="3">3 秒</option><option value="5" selected>5 秒</option><option value="10">10 秒</option></select></label><label id="quickTime">速写时间<select id="sprint"><option value="15">15 秒</option><option value="30" selected>30 秒</option><option value="60">60 秒</option><option value="120">120 秒</option></select></label></div><p id="planNote"></p><button id="begin" class="primary">开始训练 ' +
+      '</select></label><label>画纸<select id="rounds"><option value="0">自由连画</option><option value="3">分组 · 3 张</option><option value="5">分组 · 5 张</option><option value="6">分组 · 6 张</option><option value="10">分组 · 10 张</option></select></label><label id="memoryTime">观察时间<select id="observe"><option value="3">3 秒</option><option value="5" selected>5 秒</option><option value="10">10 秒</option></select></label><label id="quickTime">速写时间<select id="sprint"><option value="15">15 秒</option><option value="30" selected>30 秒</option><option value="60">60 秒</option><option value="120">120 秒</option></select></label></div><p id="planNote"></p><button id="begin" class="primary">开始训练 ' +
       icons["arrow-right"] +
       "</button>",
   );
+  $("content").scrollTop = 0;
   const update = () => {
     const kind = +$("kind").value;
     select("activities", kind - 3);
     $("memoryTime").hidden = !!kind && kind !== 3;
     $("quickTime").hidden = !!kind && kind !== 6;
-    $("planNote").textContent = kind
-      ? "每题随机换角度，退出时恢复原练习。"
-      : "每六题覆盖全部练法。完成后可集中重练弱项。";
+    $("subject").disabled = kind === 11;
+    $("planNote").textContent = +$("rounds").value
+      ? "每张可核对并存档，完成后可以集中重练。"
+      : "自由翻页，按 Enter 叠图对照。退出前请保存需要的笔迹。";
   };
   bind("activities", (i) => {
     $("kind").value = i + 3;
@@ -271,7 +300,7 @@ function openPractice() {
   });
   const controls = ["kind", "subject", "rounds", "observe", "sprint"];
   if (lastPlan) controls.forEach((id, j) => ($(id).value = lastPlan[j]));
-  $("kind").onchange = update;
+  $("rounds").onchange = $("kind").onchange = update;
   update();
   $("begin").onclick = () => {
     lastPlan = controls.map((id) => $(id).value);
@@ -284,32 +313,59 @@ function openPractice() {
       if (!list.length) list.push(...from);
       return list.splice(Math.floor(Math.random() * list.length), 1)[0];
     }
-    while (deck.length < +$("rounds").value) {
-      const id = shape < 0 ? pick(shapes, practicePool) : shape;
-      const pose = Views.reroll(
-        id,
-        4,
-        false,
-        deck.filter((q) => q.lesson === id).map((q) => q.angles[0]),
-      );
-      const mode = kind || pick(bag, [3, 4, 5, 6, 7, 8]);
-      deck.push({
+    const pages = +$("rounds").value,
+      observe = +$("observe").value,
+      sprint = +$("sprint").value;
+    const createPage = () => {
+      const mode =
+        kind ||
+        pick(
+          bag,
+          practices.map((_, i) => i + 3),
+        );
+      const id =
+        mode === 11 ? 8 : shape < 0 ? pick(shapes, practicePool) : shape;
+      const previous = deck
+        .slice(-12)
+        .filter((q) => q.lesson === id)
+        .map((q) => q.angles[0]);
+      const pose = Views.reroll(id, 4, false, previous);
+      return {
         lesson: id,
         mode,
         angles: [pose],
-        seconds: mode === 3 ? +$("observe").value : +$("sprint").value,
-      });
-    }
-    startPractice(deck);
+        seconds: mode === 3 ? observe : sprint,
+      };
+    };
+    while (deck.length < (pages || 1)) deck.push(createPage());
+    startPractice(deck, pages ? null : createPage);
   };
 }
-function startPractice(deck) {
+function startPractice(deck, createPage = null) {
   modal.close();
+  if (!createPage && deck[0].free) {
+    const { lesson, mode, seconds } = deck[0];
+    createPage = () => ({
+      lesson,
+      mode,
+      seconds,
+      angles: [
+        Views.reroll(
+          lesson,
+          4,
+          false,
+          deck.slice(-8).map((q) => q.angles[0]),
+        ),
+      ],
+    });
+  }
   if (!course) saveWorkspace();
   course = {
     deck,
     index: 0,
     scores: [],
+    free: !!createPage,
+    createPage,
     phase: "draw",
     grid: course?.grid ?? false,
   };
@@ -328,12 +384,19 @@ function loadPractice(previous) {
   course.clock =
     course.phase === "look" || mode === 6 ? course.seconds * 1000 : 0;
   course.last = performance.now();
-  document.body.classList.toggle("example", mode === 6 || mode === 7);
+  document.body.classList.toggle("example", [6, 7, 10, 12].includes(mode));
+  course.ghost = false;
+  course.rough = false;
+  course.draftAlpha = q.draftAlpha ?? 35;
   fresh();
   angles = q.angles.slice();
   original = angles.slice();
   lines = q.lines?.slice() || [];
   previousScores = previous ?? q.scores ?? null;
+  if (q.paper) {
+    ({ lines, past, future } = q.paper);
+    Object.assign(course, q.paper.state);
+  }
   render();
 }
 function practiceUI() {
@@ -348,7 +411,7 @@ function practiceUI() {
     ? "记住大小、位置和转折点。倒计时结束后，参考会消失。"
     : mode === 3
       ? "在原位置默画刚才的形体。"
-      : practices[mode - 3][1];
+      : (course.task.prompt ?? practices[mode - 3][1]);
   $("timer").textContent = result
     ? "已核对"
     : course.clock
@@ -358,18 +421,20 @@ function practiceUI() {
   $("grade").innerHTML = looking
     ? "开始默画"
     : result
-      ? "重练本题"
+      ? "重练这张"
       : icons["scan-line"] + " 核对";
   $("next").textContent = !result
     ? "跳过"
     : index + 1 === deck.length
       ? "查看小结"
-      : "下一题 →";
+      : "下一张 →";
   $("status").textContent = looking
     ? "观察中"
     : result
-      ? "青绿为答案，橙色为漏画，红色为偏离"
-      : "第 " + (index + 1) + " 题 · " + practices[mode - 3][0];
+      ? "青绿为参考线，橙色为漏画，红色为偏离"
+      : "第 " + (index + 1) + " 张 · " + practices[mode - 3][0];
+  $("studioTools").hidden = !course.free;
+  if (course.free) updateStudio(looking);
   $("gridPractice").classList.toggle("active", course.grid);
   $("gridPractice").setAttribute("aria-pressed", course.grid);
   $("penOnly").classList.toggle("active", only);
@@ -392,6 +457,10 @@ function practiceTick() {
   if (course.clock) return;
   if (course.phase === "look") return finishLooking();
   if (drag) paper.onlostpointercapture({ pointerId: drag.id });
+  if (course.free) {
+    course.ghost = true;
+    return render();
+  }
   if (lines.length) $("grade").click();
   else {
     result = scenes.map(score);
@@ -405,10 +474,11 @@ function retryPractice() {
 }
 function nextPractice() {
   if (drag) return;
+  if (course.free) return turnPage(1);
   if (!result) {
     popup(
-      "跳过本题？",
-      '<p>这题将记为未完成，结束时可以再练。</p><div class="row"><button id="stay">继续作画</button><button id="skip" class="primary">跳过本题</button></div>',
+      "跳过这张？",
+      '<p>这张将记为未完成，结束时可以再练。</p><div class="row"><button id="stay">继续作画</button><button id="skip" class="primary">跳过这张</button></div>',
     );
     $("stay").onclick = () => modal.close();
     $("skip").onclick = () => {
@@ -434,7 +504,7 @@ function advancePractice() {
       scores.filter((x) => x !== null).length +
       " / " +
       deck.length +
-      ' 题 · 跳过按 0 分计</div><div id="recap">' +
+      ' 张 · 跳过按 0 分计</div><div id="recap">' +
       deck
         .map(
           (q, i) =>
@@ -488,13 +558,15 @@ function pausePractice() {
   $("goOn").onclick = () => modal.close();
 }
 function setupPractice() {
+  setupStudio();
   $("train").onclick = openPractice;
   $("stopPractice").onclick = () => {
     if (drag) return;
+    if (course.free) return closeStudio();
     if (result || !lines.length) return endPractice();
     popup(
       "退出专项训练？",
-      '<p>本题还未核对，退出会丢弃本题笔迹。已核对的练习保留在档案中。</p><div class="row"><button id="stay" class="primary">继续训练</button><button id="quit">退出</button></div>',
+      '<p>这张还未核对，退出会丢弃这张笔迹。已核对的练习保留在档案中。</p><div class="row"><button id="stay" class="primary">继续训练</button><button id="quit">退出</button></div>',
     );
     $("stay").onclick = () => modal.close();
     $("quit").onclick = endPractice;

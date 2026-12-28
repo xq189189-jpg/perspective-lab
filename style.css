@@ -1348,7 +1348,7 @@ header #export:hover {
   grid-template-rows: 1fr;
 }
 .training.example main {
-  grid-template-columns: minmax(260px, 34%) 1fr;
+  grid-template-columns: minmax(320px, 38%) 1fr;
 }
 .training.example aside {
   display: flex;
@@ -1643,4 +1643,53 @@ header #export:hover {
   #track {
     max-width: 19vw;
   }
+}
+
+dialog:has(#activities) {
+  width: min(820px, 95vw);
+  max-height: 93dvh;
+}
+#activities .activity {
+  padding: 9px 12px;
+}
+#activities .activity b {
+  margin-bottom: 1px;
+}
+#studioTools:not([hidden]),
+#opacityControl:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#ghostAlpha {
+  width: 104px;
+  accent-color: #78e8cc;
+}
+#opacityControl {
+  color: #a8c9e8;
+  font-size: 12px;
+}
+#plan label:has(#rounds) {
+  min-width: 108px;
+}
+
+#layers:not([hidden]),
+#layers label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#layers label {
+  font-size: 12px;
+  color: #506d8c;
+}
+#draftAlpha {
+  width: 78px;
+  accent-color: #3367c9;
+}
+.training #drawing {
+  flex-wrap: wrap;
+}
+#trainBar .row {
+  flex-wrap: wrap;
 }

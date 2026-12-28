@@ -16,7 +16,7 @@ const Worksheet = (() => {
         int(lesson, 0, 19) &&
         int(n, 1, 4) &&
         int(camera, 0, 4) &&
-        int(mode, 0, 8),
+        int(mode, 0, 12),
     );
     check(
       typeof wire === "boolean" &&
@@ -26,7 +26,9 @@ const Worksheet = (() => {
     if (mode >= 3)
       check(
         n === 1 &&
-          [0, 1, 2, 13, 14, 15, 16, 17, 18, 19].includes(lesson) &&
+          (mode === 11
+            ? lesson === 8
+            : [0, 1, 2, 13, 14, 15, 16, 17, 18, 19].includes(lesson)) &&
           !wire &&
           !mirror,
       );
@@ -41,7 +43,7 @@ const Worksheet = (() => {
     }
     check(Array.isArray(lines) && lines.length <= 30000);
     let count = 0;
-    const clean = lines.map(({ i, width, pressure, ps }) => {
+    const clean = lines.map(({ i, width, pressure, ps, rough }) => {
       check(
         int(i, 0, n * n - 1) &&
           bounded(width, 0.0001, 0.1) &&
@@ -61,7 +63,15 @@ const Worksheet = (() => {
         if (pressure) check(bounded(p[2], 0, 1));
         else if (p.length === 3) check(Number.isFinite(p[2]));
       }
-      return { i, width, pressure: pressure === true, ps };
+      return {
+        i,
+        width,
+        pressure: pressure === true,
+        ps,
+        ...(mode >= 3 && data.free === true && rough === true
+          ? { rough: true }
+          : {}),
+      };
     });
     return {
       lesson,
@@ -73,6 +83,12 @@ const Worksheet = (() => {
       angles,
       ...(mode >= 3 && [3, 5, 10, 15, 30, 60, 120].includes(data.seconds)
         ? { seconds: data.seconds }
+        : {}),
+      ...(mode >= 3 && data.free === true
+        ? {
+            free: true,
+            draftAlpha: int(data.draftAlpha, 0, 100) ? data.draftAlpha : 35,
+          }
         : {}),
       lines: clean,
       cell,
@@ -89,6 +105,8 @@ const Worksheet = (() => {
 })();
 function editableSheet() {
   return Worksheet.encode({
+    free: course?.free,
+    draftAlpha: course?.draftAlpha,
     seconds: course?.seconds,
     lesson,
     n,

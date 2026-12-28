@@ -106,3 +106,13 @@ test("portable worksheet round trip and input limits", async () => {
     );
   }
 });
+
+test("Layer erasing leaves overlapping ink on the other layer untouched", () => {
+  const draft = { ...line, rough: true };
+  const keep = Brush.erase([line, draft], 0, [0, -1], [0, 1], 200, true);
+  assert.ok(keep.includes(line));
+  assert.ok(!keep.includes(draft));
+  const ink = Brush.erase([line, draft], 0, [0, -1], [0, 1], 200, false);
+  assert.ok(ink.includes(draft));
+  assert.ok(!ink.includes(line));
+});
