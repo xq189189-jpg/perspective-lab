@@ -47,9 +47,21 @@ function scene([a, b, roll = 0], lesson, wire, detail = 96) {
     for (let i = 0; i < N; i++) {
       let j = (i + 1) % N,
         k = (i + N - 1) % N;
-      rings.forEach((r, t) => edges.push([r[i], r[j], visible[i] || caps[t]]));
+      rings.forEach((r, t) =>
+        edges.push([
+          r[i],
+          r[j],
+          visible[i] || caps[t],
+          lesson === 0 ? i % 2 : null,
+        ]),
+      );
       if (!curve || visible[i] !== visible[k])
-        edges.push([rings[0][i], rings[1][i], visible[i] || visible[k]]);
+        edges.push([
+          rings[0][i],
+          rings[1][i],
+          visible[i] || visible[k],
+          lesson === 0 ? 2 : null,
+        ]);
     }
   }
   const square = [
@@ -188,6 +200,14 @@ function scene([a, b, roll = 0], lesson, wire, detail = 96) {
     return [(max(...v) + min(...v)) / 2, max(...v) - min(...v)];
   });
   let scale = 0.7 / max(...bounds.map((x) => x[1]));
+  if (lesson === 8) {
+    const a = points[0],
+      b = points[24];
+    scale = min(
+      scale,
+      0.41 / max(abs(a[0]) + abs(b[0]), abs(a[1]) + abs(b[1])),
+    );
+  }
   for (let p of points)
     for (let i = 0; i < 2; i++) p[i] = (p[i] - bounds[i][0]) * scale;
   // Split the rear solid's edges at the front silhouette.

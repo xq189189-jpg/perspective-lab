@@ -49,29 +49,24 @@ const guides = [
     "比扭转",
     "分别观察头与胸腔的转向，注意两个体块之间的距离。",
   ],
-  [
-    "定灭点",
-    "铺射线",
-    "查汇聚",
-    "从不同起点一笔拉向同一个灭点，避免在末端弯曲找点。",
-  ],
+  ["定灭点", "铺射线", "查汇聚", "剪影模式下，从每个蓝点一笔拉向红色灭点。"],
   [
     "定倾角",
     "等间距",
     "查平行",
-    "以第一条线为基准，保持运笔方向和线间距一致。",
+    "剪影模式下，从蓝点连到对应的红点，保持线条平行。",
   ],
   [
     "画外框",
     "找中心",
     "作二分",
-    "想象两条对角线的交点，过交点画一条与侧边同向汇聚的中线。",
+    "过对角线交点画出透视中线。核对只要求中线，可不描边框。",
   ],
   [
-    "看长轴",
-    "比扁率",
+    "定四点",
+    "补八点",
     "闭合",
-    "观察短轴与长轴的比例，连续运笔，避免两端出现尖角。",
+    "沿辅助框四边的中点画出相切的椭圆，连续运笔，避免尖角。",
   ],
   [
     "定外圆",
@@ -124,7 +119,8 @@ let lesson = 0,
   hidden = false,
   drag = null,
   warm = null,
-  records = [],
+  previousScores = null,
+  showAxes = false,
   original = [];
 const num = (i) => String(i + 1).padStart(2, "0"),
   group = () => groups.findIndex((g) => g.includes(lesson)),
@@ -158,6 +154,7 @@ function replace(fn) {
   };
 }
 function fresh(random = false) {
+  previousScores = null;
   cell = Math.floor((n * n) / 2);
   angles = Views.sheet(lesson, camera, n, wire, random ? angles : [], random);
   original = angles.slice();
@@ -202,7 +199,9 @@ function drawObject(c, s, d, type, stage = 2) {
   const ref = type === "ref",
     sil = type === "sil",
     review = type === "review";
-  if ((ref && stage === 2) || sil)
+  if (lesson === 7 && ref && stage === 2) path(c, s.faces[0].ps, "#eaf1fb");
+  if (guide(c, s, d, type, stage)) return;
+  if (lesson !== 7 && lesson !== 8 && ((ref && stage === 2) || sil))
     for (let f of s.faces)
       path(
         c,
@@ -226,19 +225,6 @@ function drawObject(c, s, d, type, stage = 2) {
       );
       return;
     }
-    if (lesson === 8 && stage === 0) {
-      let t = angles[cell][0] - 0.6 + angles[cell][2];
-      path(
-        c,
-        [
-          [-0.35 * cos(t), -0.35 * sin(t)],
-          [0.35 * cos(t), 0.35 * sin(t)],
-        ],
-        "#367cce",
-        1.6 / d,
-      );
-      return;
-    }
     if (lesson === 2 && stage === 0) {
       edges = scene(angles[cell], 0, false).edges;
     } else if (lesson === 0 && stage === 0) {
@@ -246,12 +232,7 @@ function drawObject(c, s, d, type, stage = 2) {
         .flatMap((e) => e.slice(0, 2))
         .sort((a, b) => b[2] - a[2])[0];
       edges = ordered.filter((e) => e[0] === near || e[1] === near);
-    } else if (lesson === 7 && stage === 1) {
-      for (let j = 0; j < 2; j++)
-        path(c, [ordered[j][0], ordered[j + 2][0]], "#4b87ba", 1 / d);
-      edges = ordered.slice(0, 4);
-    } else if (lesson === 0 || lesson === 7)
-      edges = ordered.slice(0, lesson === 0 ? ordered.length : 4);
+    } else if (lesson === 0) edges = ordered;
     else if (lesson === 9 || lesson === 10)
       edges = edges.slice(0, stage ? 192 : 96);
     else if (lesson === 4)
@@ -263,6 +244,7 @@ function drawObject(c, s, d, type, stage = 2) {
     else
       edges = ordered.slice(0, Math.ceil((ordered.length * (stage + 1)) / 3));
   }
+  if (lesson === 7 && ref) edges = edges.slice(0, 4);
   for (let [p, q, seen] of edges) {
     const short = hypot(q[0] - p[0], q[1] - p[1]) < 0.055;
     const color = ref
@@ -292,6 +274,8 @@ function reference() {
   c.translate(w / 2, h * 0.48);
   c.scale(mirror ? -d : d, d);
   drawObject(c, scenes[cell], d, "ref", step);
+  if (showAxes && lesson === 0 && step === 2)
+    construction(c, scenes[cell].edges, d);
   c.restore();
   for (let [j, el] of [...$("steps").querySelectorAll("canvas")].entries()) {
     let [ctx, W, H] = init(el),
@@ -378,9 +362,12 @@ function paint(c, w, h, output = false) {
     c.scale(mirror ? -d : d, d);
     if ((!r || (!r.drawn && !hidden)) && mode !== 2)
       drawObject(c, scenes[i], d, mode === 0 ? "trace" : "sil");
+    if (lesson === 7 && r?.drawn && !hidden)
+      drawObject(c, scenes[i], d, "review");
     for (let l of activeLines(i)) ink(c, l, d);
     if (r?.drawn && !hidden) {
-      drawObject(c, scenes[i], d, "review");
+      if (lesson !== 7) drawObject(c, scenes[i], d, "review");
+
       for (let [pts, color] of [
         [r.miss, "#ef9134"],
         [r.off, "#e54355"],
@@ -392,6 +379,7 @@ function paint(c, w, h, output = false) {
           c.fill();
         }
       }
+      reviewMark(c, r, d);
     }
     c.restore();
   }
@@ -416,6 +404,13 @@ function render() {
     toggle: !main.classList.contains("fold"),
   }))
     $(id).classList.toggle("active", on);
+  $("axes").hidden = lesson !== 0;
+  $("axes").classList.toggle("active", showAxes);
+  $("axes").setAttribute("aria-pressed", String(showAxes));
+  $("advice").textContent =
+    showAxes && lesson === 0
+      ? "同色棱线在空间中平行，虚线沿远端延伸。检查每组线是否向同一方向收拢。"
+      : guides[lesson][3];
   $("serial").textContent = "NO. " + num(group());
   $("progress").textContent =
     new Set(lines.map((l) => l.i)).size + " / " + n * n + " 格";
@@ -429,7 +424,11 @@ function render() {
     ? icons.pencil + " 继续修改"
     : icons["scan-line"] + " 核对练习";
   $("next").innerHTML =
-    (warm?.step === 2 ? "完成热身" : "下一张") + icons["arrow-right"];
+    (warm?.step === 2 ? "完成热身" : warm ? "下一步" : "下一张") +
+    icons["arrow-right"];
+  $("session").hidden = !warm;
+  if (warm)
+    $("roundName").textContent = warm.step + 1 + "/3 · " + names[lesson];
   $("warm").innerHTML =
     icons.timer + (warm ? "退出 " + (warm.step + 1) + "/3" : "今日热身");
   $("clear").disabled = !activeLines(cell).length;
@@ -445,7 +444,9 @@ function render() {
   queueDraft();
 }
 function statusText() {
-  let sec = warm ? Math.floor((Date.now() - warm.start) / 1000) : 0;
+  let sec = warm
+    ? Math.floor(((warm.paused || Date.now()) - warm.start) / 1000)
+    : 0;
   $("status").textContent = warm
     ? "热身 " +
       (warm.step + 1) +
@@ -458,7 +459,7 @@ function statusText() {
       " 格  ·  " +
       (result ? "点选格子查看错因" : "轻点选格，直接落笔练习") +
       "　 M 镜像　 C 清格　 Enter 核对";
-  if (warm) $("progress").textContent = sec + " 秒";
+  if (warm) $("clock").textContent = duration(sec);
 }
 setInterval(() => {
   if (warm) statusText();
@@ -522,13 +523,20 @@ $("toggle").onclick = () => {
   main.classList.toggle("fold");
   render();
 };
+$("axes").onclick = () => {
+  showAxes = !showAxes;
+  step = 2;
+  render();
+};
 $("wire").onclick = () => {
   wire = !wire;
+  previousScores = null;
   result = null;
   render();
 };
 $("mirror").onclick = () => {
   mirror = !mirror;
+  if (result) result = scenes.map(score);
   render();
 };
 $("stylus").onclick = () => {
@@ -548,14 +556,17 @@ $("zoom").onclick = () => {
   render();
 };
 $("reset").onclick = () => {
-  if (activeLines(cell).length)
+  if (result || activeLines(cell).length)
     return popup("视角已锁定", "清除当前格的笔迹后即可调整视角。");
+  if (previousScores && angles[cell] !== original[cell])
+    previousScores[cell] = null;
   angles[cell] = original[cell];
   render();
 };
 $("shuffle").onclick = () => replace(() => fresh(true));
 $("reroll").onclick = () => {
   if (drag || result || activeLines(cell).length) return;
+  if (previousScores) previousScores[cell] = null;
   angles[cell] = Views.reroll(lesson, camera, wire, angles);
   original[cell] = angles[cell];
   step = 2;
@@ -574,6 +585,10 @@ $("camera").onchange = (e) => {
 };
 function switchTo(i) {
   if (i === lesson) return;
+  if (warm) {
+    $("drill").value = lesson;
+    return popup("热身进行中", "请先退出热身，再切换项目。");
+  }
   replace(() => {
     warm = null;
     lesson = i;
@@ -607,6 +622,7 @@ bind("sizes", (i) => {
   render();
 });
 bind("modes", (i) => {
+  if (mode !== i) previousScores = null;
   mode = i;
   render();
 });
@@ -699,6 +715,7 @@ for (let el of [paper, model]) {
     if (ref) {
       const cylindrical = lesson === 1 || lesson === 3,
         delta = (e.clientX - x) * 0.012 * (mirror ? -1 : 1);
+      if (previousScores) previousScores[i] = null;
       angles[i] = [
         start[0] + (cylindrical ? 0 : delta),
         max(-1.5, min(1.5, start[1] + (e.clientY - y) * 0.012)),
@@ -759,7 +776,7 @@ function score({ edges }, i) {
     segments = strokes.flatMap((l) =>
       l.ps.slice(1).map((p, j) => [l.ps[j], p]),
     );
-  const target = samplePath(edges),
+  const target = samplePath(lesson === 7 ? edges.slice(-1) : edges),
     ink = samplePath(segments),
     tol = 0.022;
   const off = ink.filter(
@@ -771,12 +788,15 @@ function score({ edges }, i) {
   const correct = ink.length ? 1 - off.length / ink.length : 0,
     coverage = 1 - miss.length / (target.length || 1);
   const grade = round((200 * correct * coverage) / (correct + coverage || 1));
+  let issue,
+    worst = 0,
+    worstIndex = 0;
   let tip = "本格未完成，先画外轮廓。";
   if (ink.length) {
     const long = edges.filter((e) => lengthOf(e) > 0.1);
     let deviations = [],
       vanish = [];
-    for (let { ps } of strokes) {
+    for (let [index, { ps }] of strokes.entries()) {
       let a = ps[0],
         b = ps.at(-1),
         len = lengthOf([a, b]);
@@ -785,8 +805,26 @@ function score({ edges }, i) {
       const best = long.reduce((u, v) => (cost(u) < cost(v) ? u : v));
       if (cost(best) < 0.25)
         deviations.push(error(direction([a, b]), direction(best)));
+      if (lesson === 6) {
+        const angle = error(direction([a, b]), direction(best));
+        if (angle > worst && angle > 3) {
+          worst = angle;
+          worstIndex = index + 1;
+          issue = { spot: b, from: a, to: b };
+        }
+      }
       if (lesson === 5) {
         let v = edges[0][0];
+        const dx = b[0] - a[0],
+          dy = b[1] - a[1],
+          t = ((v[0] - a[0]) * dx + (v[1] - a[1]) * dy) / (len * len);
+        const foot = [a[0] + t * dx, a[1] + t * dy],
+          offset = lengthOf([v, foot]);
+        if (offset > worst && offset > 0.023) {
+          worst = offset;
+          worstIndex = index + 1;
+          issue = { spot: foot, from: t < 0.5 ? a : b, to: foot };
+        }
         vanish.push(
           abs((b[0] - a[0]) * (v[1] - a[1]) - (b[1] - a[1]) * (v[0] - a[0])) /
             len,
@@ -834,7 +872,7 @@ function score({ edges }, i) {
           "。" +
           (w / h > W / H ? "收窄轮廓。" : "适当加宽。");
     }
-    if (long.length && lesson !== 5 && lesson !== 6 && coverage < 0.97) {
+    if (long.length && ![5, 6, 7].includes(lesson) && coverage < 0.97) {
       const missing = long.filter((edge) => {
         const pts = samplePath([edge]);
         return (
@@ -846,7 +884,7 @@ function score({ edges }, i) {
       if (missing.length)
         tip = missing.length + " 条长边覆盖不足，先看" + side + "侧。";
     }
-    if (deviations.length)
+    if (deviations.length && lesson !== 7)
       tip = "方向平均偏差 " + mean(deviations).toFixed(1) + "°。" + tip;
     if (lesson === 7) {
       const mid = edges.at(-1);
@@ -860,6 +898,7 @@ function score({ edges }, i) {
         "%。" +
         (covered < pts.length * 0.7 ? "过对角线交点画满中线。" : tip);
     }
+    if (lesson === 8) tip = ellipseAdvice(ink, edges);
     if (lesson === 6 && deviations.length > 1) {
       const dirs = strokes
         .filter((l) => lengthOf([l.ps[0], l.ps.at(-1)]) > 0.09)
@@ -871,10 +910,20 @@ function score({ edges }, i) {
       tip =
         "射线延长后，平均偏离灭点 " +
         (mean(vanish) * 100).toFixed(1) +
-        "% 格宽（按短边）。" +
+        "% 格短边。" +
         (mean(vanish) > 0.04 ? "瞄准同一点再运笔。" : tip);
   }
+  if (issue)
+    tip =
+      "第 " +
+      worstIndex +
+      " 笔" +
+      (lesson === 6
+        ? "偏 " + worst.toFixed(1) + "°，对照红圈调方向。"
+        : "延长后偏离灭点 " + (100 * worst).toFixed(1) + "% 格短边。") +
+      tip;
   return {
+    issue,
     drawn: ink.length > 0,
     score: grade,
     correct: round(correct * 100),
@@ -884,25 +933,47 @@ function score({ edges }, i) {
     tip,
   };
 }
-const avg = (k) => round(result.reduce((s, r) => s + r[k], 0) / result.length);
+const avg = (k) => {
+  const filled = result.filter((r) => r.drawn);
+  return round(filled.reduce((sum, r) => sum + r[k], 0) / (filled.length || 1));
+};
 function report() {
   const r = result[cell];
+  const delta =
+    previousScores?.[cell] != null ? r.score - previousScores[cell] : null;
+  const change =
+    delta === null || !r.drawn
+      ? ""
+      : " (" + (delta > 0 ? "+" : "") + delta + ")";
+
   $("report").innerHTML =
-    "<b>总分 " +
+    "<b>均分 " +
     avg("score") +
     "</b><div>格 " +
     num(cell) +
     " · " +
     r.score +
-    " 分<br>贴线 " +
+    " 分" +
+    change +
+    "<br>贴线 " +
     r.correct +
     "%　覆盖 " +
     r.coverage +
     "%</div><span>" +
     r.tip +
-    '</span><button id="overlay">' +
+    '</span><button id="retryCell">' +
+    (r.drawn ? "重练本格" : "补画本格") +
+    '</button><button id="overlay">' +
     (hidden ? "显示" : "隐藏") +
     "批改</button>";
+  $("retryCell").onclick = () => {
+    previousScores = result.map((x) => (x.drawn ? x.score : null));
+    save();
+    lines = lines.filter((l) => l.i !== cell);
+    zoom = n > 1;
+    step = 2;
+    render();
+  };
   $("overlay").onclick = () => {
     hidden = !hidden;
     render();
@@ -926,7 +997,14 @@ function picture(width = 2200) {
       n +
       "×" +
       n +
-      (result ? "      " + avg("score") + " 分" : ""),
+      (result
+        ? "      均分 " +
+          avg("score") +
+          "      已画 " +
+          result.filter((r) => r.drawn).length +
+          "/" +
+          n ** 2
+        : ""),
     width * 0.03,
     width * 0.05,
   );
@@ -958,20 +1036,10 @@ $("transparent").onclick = () => {
     );
   download(c);
 };
-try {
-  records = JSON.parse(localStorage.getItem("formpractice-v1") || "[]");
-} catch {}
-function persist() {
-  try {
-    localStorage.setItem("formpractice-v1", JSON.stringify(records));
-    return true;
-  } catch {
-    return false;
-  }
-}
 $("grade").onclick = () => {
   if (drag) return;
   if (result) {
+    previousScores = result.map((x) => (x.drawn ? x.score : null));
     result = null;
     render();
     return;
@@ -985,154 +1053,140 @@ $("grade").onclick = () => {
   result = scenes.map(score);
   const drawn = result
     .map((r, i) => [i, r.score])
-    .filter(([i]) => activeLines(i).length);
-  cell = drawn.sort((a, b) => a[1] - b[1])[0][0];
+    .filter(([i]) => result[i].drawn);
+  if (!drawn.length) {
+    result = null;
+    return popup("笔迹过短", "请至少画一条线后再核对。");
+  }
+  if (previousScores?.[cell] == null || !result[cell].drawn)
+    cell = drawn.sort((a, b) => a[1] - b[1])[0][0];
   render();
-  records.unshift({
+  const record = {
     time: Date.now(),
     lesson,
+    n,
+    camera,
+    wire,
+    mode,
+    mirror,
+    angles: angles.map((a) => a.slice()),
+    drawn: drawn.length,
+    scores: result.map((x) => (x.drawn ? x.score : null)),
     score: avg("score"),
-    img: picture(720).toDataURL("image/webp", 0.78),
-  });
-  records.length = min(60, records.length);
-  storeDraft();
-  if (!persist())
-    popup("本地空间不足", "本次记录仅保存在当前页面，请导出图片。");
-};
-$("warm").onclick = () =>
-  replace(() => {
-    if (warm) warm = null;
-    else {
-      warm = { step: 0, start: Date.now(), scores: [] };
-      lesson = 6;
-      wire = false;
-      n = 1;
-      mode = 0;
-    }
-    fresh();
-  });
-$("next").onclick = () => {
-  if (warm) {
-    if (!result) return popup("先核对本轮练习", "完成核对后再进入下一步。");
-    warm.scores.push(avg("score"));
-    warm.step++;
-    if (warm.step === 3) {
-      popup(
-        "今日热身完成",
-        "用时 " +
-          round((Date.now() - warm.start) / 1000) +
-          " 秒。<p>排线、椭圆、方块分别得到 " +
-          warm.scores.join("、") +
-          " 分。</p>",
-      );
-      warm = null;
-    } else {
-      lesson = warm.step === 1 ? 8 : 0;
-      wire = lesson === 0;
-    }
-    fresh();
-    return;
-  }
-  replace(() => fresh(true));
-};
-$("archive").onclick = () => {
-  const day = (t) => new Date(t).toLocaleDateString();
-  const days = Array.from({ length: 30 }, (_, i) => {
-    let d = new Date();
-    d.setDate(d.getDate() + i - 29);
-    return day(d);
-  });
-  const practiced = new Set(records.map((r) => day(r.time)));
-  let streak = 0;
-  for (let d of [...days].reverse()) {
-    if (!practiced.has(d)) break;
-    streak++;
-  }
-  popup(
-    "练习档案",
-    "最近 30 天 · 已练 " +
-      days.filter((d) => practiced.has(d)).length +
-      " 天　连续 " +
-      streak +
-      " 天　保留 " +
-      records.length +
-      ' / 60 次<div class="heat">' +
-      days
-        .map(
-          (d) =>
-            '<div title="' +
-            d +
-            '" class="' +
-            (practiced.has(d) ? "done" : "") +
-            '"></div>',
-        )
-        .join("") +
-      '</div><div class="row"><span>勾选两次练习生成对比图</span><button id="compare" disabled>导出对比</button></div>',
-  );
-  let picked = [];
-  for (let r of records) {
-    let row = document.createElement("div"),
-      check = document.createElement("input"),
-      item = document.createElement("details"),
-      summary = document.createElement("summary"),
-      img = new Image(),
-      del = document.createElement("button");
-    row.className = "row";
-    check.type = "checkbox";
-    item.className = "grow";
-    summary.textContent =
-      new Date(r.time).toLocaleString() +
-      "　" +
-      names[r.lesson] +
-      "　" +
-      r.score +
-      " 分";
-    img.src = r.img;
-    del.textContent = "删除本条";
-    del.onclick = () => {
-      if (confirm("删除这条本地记录？")) {
-        records = records.filter((x) => x !== r);
-        persist();
-        modal.close();
-        $("archive").click();
-      }
-    };
-    check.onchange = () => {
-      if (check.checked && picked.length >= 2) {
-        check.checked = false;
-        return;
-      }
-      picked = check.checked
-        ? [...picked, img]
-        : picked.filter((x) => x !== img);
-      $("compare").disabled = picked.length !== 2;
-    };
-    item.append(summary, img, del);
-    row.append(check, item);
-    $("content").append(row);
-  }
-  $("compare").onclick = async () => {
-    const c = document.createElement("canvas"),
-      ctx = c.getContext("2d");
-    await Promise.all(picked.map((im) => im.decode()));
-    c.width = 900;
-    c.height = picked.reduce(
-      (s, im) => s + round((900 * im.height) / im.width),
-      0,
-    );
-    let y = 0;
-    for (let im of picked) {
-      let h = round((900 * im.height) / im.width);
-      ctx.drawImage(im, 0, y, 900, h);
-      y += h;
-    }
-    download(c);
+    img: picture(1500).toDataURL("image/webp", 0.91),
   };
+  storeDraft();
+  library.save(record).then((saved) => {
+    if (!saved && !modal.open)
+      popup("存储不可用", "本次记录仅保存在当前页面，请导出图片。");
+  });
+};
+$("archive").onclick = archive;
+function duration(sec) {
+  return (
+    String(Math.floor(sec / 60)).padStart(2, "0") +
+    ":" +
+    String(sec % 60).padStart(2, "0")
+  );
+}
+function loadRound() {
+  lesson = [6, 8, 0][warm.step];
+  n = innerWidth <= 740 ? 1 : 2;
+  mode = warm.step === 0 ? 0 : 1;
+  wire = lesson === 0;
+  eraser = false;
+  fresh();
+}
+function exitWarm() {
+  const restore = warm.before,
+    {
+      past: oldPast,
+      future: oldFuture,
+      result: oldResult,
+      hidden: wasHidden,
+    } = warm;
+  warm = null;
+  ({ lesson, n, wire, mode, camera, mirror } = restore);
+  $("camera").selectedIndex = camera;
+  fresh();
+  ({ angles, original, cell, lines, previousScores, eraser, zoom, step } =
+    restore);
+  past = oldPast;
+  future = oldFuture;
+  result = oldResult;
+  hidden = wasHidden;
+  render();
+}
+$("warm").onclick = () => {
+  if (drag) return;
+  if (warm) return replace(exitWarm);
+  const before = {
+    lesson,
+    n,
+    wire,
+    mode,
+    camera,
+    mirror,
+    angles,
+    original,
+    cell,
+    lines,
+    previousScores,
+    eraser,
+    zoom,
+    step,
+  };
+  warm = {
+    step: 0,
+    start: Date.now(),
+    scores: [],
+    before,
+    past,
+    future,
+    result,
+    hidden,
+  };
+  loadRound();
+};
+$("leave").onclick = () => $("warm").click();
+$("pause").onclick = () => {
+  if (!warm || warm.paused || drag) return;
+  warm.paused = Date.now();
+  popup(
+    "已暂停计时",
+    '<button id="resumeClock" class="primary">继续练习</button>',
+  );
+  $("resumeClock").onclick = () => modal.close();
+  modal.addEventListener(
+    "close",
+    () => {
+      if (warm?.paused) {
+        warm.start += Date.now() - warm.paused;
+        warm.paused = 0;
+      }
+    },
+    { once: true },
+  );
+};
+$("next").onclick = () => {
+  if (!warm) return replace(() => fresh(true));
+  if (!result) return popup("先核对本轮练习", "完成核对后再进入下一步。");
+  warm.scores.push(avg("score"));
+  warm.step++;
+  if (warm.step !== 3) return loadRound();
+  const summary =
+    "用时 " +
+    duration(round((Date.now() - warm.start) / 1000)) +
+    "<p>排线、椭圆、方块分别得到 " +
+    warm.scores.join("、") +
+    " 分。</p>已返回热身前的练习纸。";
+  exitWarm();
+  popup("今日热身完成", summary);
 };
 $("help").onclick = () =>
   popup(
     "练习指南",
-    "<b>选格与示范</b><p>默认随机机位。换角度会刷新整张纸，点「换本格」只更换选中的空格。点格子选中，拖动参考模型旋转。落笔后锁定这一格。点击分步小图看结构，也可用单格模式放大。多项目课程可点标题切换。</p><b>核对与修正</b><p>青绿为参考、橙色为漏画、红色为偏离。点格子查看错因，继续修改后可再核对。画穿开启时，虚线也要画。总分计算所有格，未画的格子记零分。</p><b>快捷键</b><p>R 换角度　M 镜像　C 清当前格　N 下一张　Enter 核对或修改　方向键切格　Ctrl+Z 撤销</p>档案只存在本浏览器，重要作品请导出。",
+    "<b>选格与示范</b><p>默认随机机位。换角度会刷新整张纸，点「换本格」只更换选中的空格。点格子选中，拖动参考模型旋转。落笔后锁定这一格。点击分步小图看结构，也可用单格模式放大。多项目课程可点标题切换。</p><b>核对与修正</b><p>青绿为参考、橙色为漏画、红色为偏离。点格子查看错因，继续修改后可再核对。画穿开启时，虚线也要画。均分只统计已画的格子，完成格数单独显示。使用「重练本格」可在原角度再试一次，核对后查看分数变化。</p><b>快捷键</b><p>R 换角度　M 镜像　C 清当前格　N 下一张　Enter 核对或修改　方向键切格　Ctrl+Z 撤销</p>档案只存在本浏览器，重要作品请导出。",
   );
 window.onkeydown = (e) => {
   if (modal.open || drag || e.repeat || e.target.tagName === "SELECT") return;
@@ -1158,6 +1212,12 @@ const draftKey = "xingzhun-draft-v2";
 let saveTimer;
 function storeDraft() {
   try {
+    if (warm) {
+      if (!warm.result && warm.before.lines.length)
+        localStorage.setItem(draftKey, JSON.stringify(warm.before));
+      else localStorage.removeItem(draftKey);
+      return;
+    }
     if (!lines.length || result) localStorage.removeItem(draftKey);
     else
       localStorage.setItem(
@@ -1173,6 +1233,7 @@ function storeDraft() {
           lines,
           camera,
           original,
+          previousScores,
         }),
       );
   } catch {}
@@ -1198,6 +1259,7 @@ function resume() {
   fresh();
   ({ angles, lines, cell } = data);
   original = data.original || angles.slice();
+  previousScores = data.previousScores || null;
   render();
 }
 resume();
