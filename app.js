@@ -15,8 +15,23 @@ const names = [
   "切角头盒",
   "胸腔与骨盆反扭",
   "方块斜顶切割",
+  "三棱柱",
+  "六棱柱",
+  "四棱锥",
+  "圆锥",
+  "圆台",
+  "八面体",
 ];
-const groups = [[5, 6, 7], [1, 8], [0], [2, 13], [3], [9], [11, 12, 4, 10]];
+const groups = [
+  [5, 6, 7],
+  [1, 8],
+  [0],
+  [2, 13],
+  [3],
+  [9],
+  [11, 12, 4, 10],
+  [14, 15, 16, 17, 18, 19],
+];
 const captions = [
   "控笔平面",
   "椭圆圆柱",
@@ -25,6 +40,7 @@ const captions = [
   "阶梯圆柱",
   "球体透视",
   "人体结构",
+  "锥柱组合",
 ];
 const guides = [
   [
@@ -101,12 +117,52 @@ const guides = [
     "接斜顶",
     "沿前后面的上棱和侧棱找到四个切点，再接出斜面。",
   ],
+  [
+    "定底面",
+    "移顶点",
+    "连侧棱",
+    "两端都是三角形。找三对对应顶点，再沿纵深连接。",
+  ],
+  [
+    "定六角",
+    "找对边",
+    "立棱柱",
+    "先找六边形的三对对边，再检查对应侧棱是否向远端收拢。",
+  ],
+  [
+    "画底面",
+    "找锥顶",
+    "接四角",
+    "用底面对角线定中心。沿中轴找锥顶，连接底面四角。",
+  ],
+  ["画底圆", "立中轴", "连切线", "从锥顶向底圆作两条切线，避免侧边穿入圆内。"],
+  [
+    "定底圆",
+    "缩上圆",
+    "接轮廓",
+    "上小下大，两端共轴。先比椭圆的开合，再接两侧轮廓。",
+  ],
+  [
+    "定腰面",
+    "找两极",
+    "接八面",
+    "从中间的正方形出发，确定上下两个锥顶，再分组连接。",
+  ],
 ];
 $("lessons").innerHTML = captions
   .map(
     (v, i) =>
       "<button>@" +
-      ["axis-3d", "cylinder", "box", "hexagon", "layers", "orbit", "boxes"][i] +
+      [
+        "axis-3d",
+        "cylinder",
+        "box",
+        "hexagon",
+        "layers",
+        "orbit",
+        "boxes",
+        "pyramid",
+      ][i] +
       " " +
       v +
       "</button>",
@@ -191,6 +247,7 @@ function fresh(random = false) {
     .join("");
   $("drill").value = lesson;
   const options = groups[group()];
+  $("topics").classList.toggle("many", options.length > 4);
   $("subbar").hidden = options.length === 1 || !!warm;
   $("topics").innerHTML = options
     .map(
@@ -235,6 +292,10 @@ function drawObject(c, s, d, type, stage = 2) {
     sil = type === "sil",
     review = type === "review";
   if (lesson === 7 && ref && stage === 2) path(c, s.faces[0].ps, "#eaf1fb");
+  if (ref && stage < 2 && lesson >= 14) {
+    solidStep(c, s, d, stage);
+    return;
+  }
   if (ref && stage < 2 && overlays[lesson] && lesson !== 0) {
     showStructure(c, s, d, lesson, stage);
     return;
@@ -291,6 +352,23 @@ function drawObject(c, s, d, type, stage = 2) {
   }
 }
 function reference() {
+  if (course) {
+    if (mode === 6 || mode === 7) {
+      const [c, w, h] = init(model),
+        d = min(w, h);
+      c.translate(w / 2, h / 2);
+      c.scale(d, d);
+      drawGrid(c, d);
+      if (mode === 6) drawObject(c, scenes[0], d, "ref");
+      else
+        path(
+          c,
+          course.task.target.map((e) => e[0]),
+          "#375277",
+        );
+    }
+    return;
+  }
   const [c, w, h] = init(model),
     d = min(w, h) * 0.96;
   c.save();
@@ -365,7 +443,7 @@ function paint(c, w, h, output = false, onlyCell = null) {
     c.setLineDash(selected ? [] : [5, 4]);
     c.stroke();
     c.clip();
-    let label = num(i),
+    let label = num(course?.index ?? i),
       r = result?.[i];
     c.fillStyle = selected ? "#3262cc" : "#8fa3bb";
     c.font = "600 " + min(15, max(10, d * 0.06)) + "px monospace";
@@ -384,13 +462,17 @@ function paint(c, w, h, output = false, onlyCell = null) {
       );
     }
     c.scale(mirror ? -d : d, d);
-    if ((!r || (!r.drawn && !hidden)) && mode !== 2)
+    if (course) drawPrompt(c, d);
+    else if ((!r || (!r.drawn && !hidden)) && mode !== 2)
       drawObject(c, scenes[i], d, mode === 0 ? "trace" : "sil");
     if (lesson === 7 && r?.drawn && !hidden)
       drawObject(c, scenes[i], d, "review");
     for (let l of activeLines(i)) ink(c, l, d);
-    if (r?.drawn && !hidden) {
-      if (lesson !== 7) drawObject(c, scenes[i], d, "review");
+    if ((r?.drawn || (course && r)) && !hidden) {
+      if (course) {
+        for (const [a, b] of course.task.target)
+          path(c, [a, b], "#0baf99", 1.8 / d);
+      } else if (lesson !== 7) drawObject(c, scenes[i], d, "review");
 
       for (let [pts, color] of [
         [r.miss, "#ef9134"],
@@ -413,6 +495,7 @@ function redraw() {
 }
 function render() {
   scenes = angles.map((a) => scene(a, lesson, wire));
+  if (course) course.task = makeTask(scenes[0], mode, angles[0]);
   select("lessons", group());
   select("steps", step);
   select("grids", n - 1);
@@ -459,7 +542,8 @@ function render() {
   $("next").innerHTML =
     (warm?.step === 2 ? "完成热身" : warm ? "下一步" : "下一张") +
     icons["arrow-right"];
-  $("session").hidden = !warm;
+  $("session").hidden = !warm || !!course;
+  $("train").hidden = !!warm;
   if (warm)
     $("roundName").textContent = warm.step + 1 + "/3 · " + names[lesson];
   $("warm").innerHTML =
@@ -484,6 +568,7 @@ function render() {
   queueDraft();
 }
 function statusText() {
+  if (course) return practiceUI();
   let sec = warm
     ? Math.floor(((warm.paused || Date.now()) - warm.start) / 1000)
     : 0;
@@ -648,7 +733,7 @@ function switchTo(i) {
   replace(() => {
     warm = null;
     lesson = i;
-    wire = [0, 1, 2, 3, 4, 9, 11, 12, 13].includes(i);
+    wire = [0, 1, 2, 3, 4, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19].includes(i);
     fresh();
   });
 }
@@ -787,7 +872,7 @@ document.addEventListener(
 for (let el of [paper, model]) {
   let ref = el === model;
   el.onpointerdown = (e) => {
-    if (gesture) return;
+    if (gesture || (course && (ref || course.phase === "look"))) return;
     if (e.pointerType === "pen" && drag?.origin.pointerType === "touch")
       cancelDrag();
     if (
@@ -857,7 +942,7 @@ for (let el of [paper, model]) {
     if (drag?.el !== el || drag.id !== e.pointerId) return;
     const { i, x, y, start } = drag;
     if (ref) {
-      const cylindrical = lesson === 1 || lesson === 3,
+      const cylindrical = [1, 3, 17, 18].includes(lesson),
         delta = (e.clientX - x) * 0.012 * (mirror ? -1 : 1);
       if (previousScores) previousScores[i] = null;
       angles[i] = [
@@ -907,35 +992,15 @@ for (let el of [paper, model]) {
     render();
   };
 }
-const lengthOf = ([a, b]) => hypot(b[0] - a[0], b[1] - a[1]);
-function samplePath(segments) {
-  let out = [],
-    offset = 0.003;
-  for (let [p, q] of segments) {
-    const len = lengthOf([p, q]);
-    for (; offset < len; offset += 0.006)
-      out.push([
-        p[0] + ((q[0] - p[0]) * offset) / len,
-        p[1] + ((q[1] - p[1]) * offset) / len,
-      ]);
-    offset -= len;
-  }
-  return out;
-}
-function direction([a, b]) {
-  return Math.atan2(b[1] - a[1], b[0] - a[0]);
-}
-function error(a, b) {
-  return (abs(Math.asin(sin(a - b))) * 180) / PI;
-}
 function score({ edges }, i) {
+  if (course) edges = course.task.target;
   const strokes = activeLines(i),
     segments = strokes.flatMap((l) =>
       l.ps.slice(1).map((p, j) => [l.ps[j], p]),
     );
   const target = samplePath(lesson === 7 ? edges.slice(-1) : edges),
     ink = samplePath(segments),
-    tol = 0.022;
+    tol = course && mode === 5 ? 0.016 : 0.022;
   const off = ink.filter(
     (p) => !edges.some(([a, b]) => distance(p, a, b) < tol),
   );
@@ -945,6 +1010,16 @@ function score({ edges }, i) {
   const correct = ink.length ? 1 - off.length / ink.length : 0,
     coverage = 1 - miss.length / (target.length || 1);
   const grade = round((200 * correct * coverage) / (correct + coverage || 1));
+  if (course)
+    return {
+      parts: [],
+      drawn: ink.length > 0,
+      correct: round(correct * 100),
+      coverage: round(coverage * 100),
+      off,
+      miss,
+      ...scorePractice(strokes, ink, grade, coverage, correct),
+    };
   let issue,
     worst = 0,
     worstIndex = 0;
@@ -1145,7 +1220,13 @@ function report() {
     '</button><button id="overlay">' +
     (hidden ? "显示" : "隐藏") +
     "批改</button>";
+  if (course) {
+    $("report").querySelector("b").textContent = r.score + " 分" + change;
+    $("report").querySelector("div").textContent =
+      "贴线 " + r.correct + "%　覆盖 " + r.coverage + "%";
+  }
   $("retryCell").onclick = () => {
+    if (course) return retryPractice();
     previousScores = result.map((x) => (x.drawn ? x.score : null));
     save();
     lines = lines.filter((l) => l.i !== cell);
@@ -1171,6 +1252,7 @@ function picture(width = 2200) {
   ctx.font = "600 " + width * 0.029 + "px system-ui";
   ctx.fillText(
     "形准   /   " +
+      (course ? modes[mode] + " · " : "") +
       names[lesson] +
       "      " +
       n +
@@ -1218,6 +1300,8 @@ $("transparent").onclick = () => {
 };
 $("grade").onclick = () => {
   if (drag) return;
+  if (course && course.phase === "look") return finishLooking();
+  if (course && result) return retryPractice();
   if (result) {
     previousScores = result.map((x) => (x.drawn ? x.score : null));
     result = null;
@@ -1235,6 +1319,7 @@ $("grade").onclick = () => {
     .map((r, i) => [i, r.score])
     .filter(([i]) => result[i].drawn);
   if (!drawn.length) {
+    if (course && mode === 6 && !course.clock) return render();
     result = null;
     return popup("笔迹过短", "请至少画一条线后再核对。");
   }
@@ -1243,6 +1328,7 @@ $("grade").onclick = () => {
   render();
   const record = {
     time: Date.now(),
+    seconds: course?.seconds,
     lesson,
     n,
     camera,
@@ -1305,6 +1391,10 @@ function exitWarm() {
 $("warm").onclick = () => {
   if (drag) return;
   if (warm) return replace(exitWarm);
+  saveWorkspace();
+  loadRound();
+};
+function saveWorkspace() {
   const before = {
     lesson,
     n,
@@ -1331,8 +1421,7 @@ $("warm").onclick = () => {
     result,
     hidden,
   };
-  loadRound();
-};
+}
 $("leave").onclick = () => $("warm").click();
 $("pause").onclick = () => {
   if (!warm || warm.paused || drag) return;
@@ -1354,6 +1443,7 @@ $("pause").onclick = () => {
   );
 };
 $("next").onclick = () => {
+  if (course) return nextPractice();
   if (!warm) return replace(() => fresh(true));
   if (!result) return popup("先核对本轮练习", "完成核对后再进入下一步。");
   warm.scores.push(avg("score"));
@@ -1400,6 +1490,11 @@ window.onkeydown = (e) => {
           ArrowRight: "forward",
           Enter: "grade",
         }[key];
+  if (
+    course &&
+    (id === "shuffle" || id === "mirror" || id === "prev" || id === "forward")
+  )
+    return;
   if (id) {
     e.preventDefault();
     $(id).click();
@@ -1462,6 +1557,7 @@ function resume() {
   previousScores = data.previousScores || null;
   render();
 }
+setupPractice();
 resume();
 new ResizeObserver(() => {
   reference();

@@ -13,16 +13,23 @@ const Worksheet = (() => {
     const { lesson, n, camera, wire, mode, mirror, angles, lines, cell } = data;
     check(
       data.format === format &&
-        int(lesson, 0, 13) &&
+        int(lesson, 0, 19) &&
         int(n, 1, 4) &&
         int(camera, 0, 4) &&
-        int(mode, 0, 2),
+        int(mode, 0, 8),
     );
     check(
       typeof wire === "boolean" &&
         typeof mirror === "boolean" &&
         int(cell, 0, n * n - 1),
     );
+    if (mode >= 3)
+      check(
+        n === 1 &&
+          [0, 1, 2, 13, 14, 15, 16, 17, 18, 19].includes(lesson) &&
+          !wire &&
+          !mirror,
+      );
     check(Array.isArray(angles) && angles.length === n * n);
     for (const a of angles) {
       check(
@@ -64,6 +71,9 @@ const Worksheet = (() => {
       mode,
       mirror,
       angles,
+      ...(mode >= 3 && [3, 5, 10, 15, 30, 60, 120].includes(data.seconds)
+        ? { seconds: data.seconds }
+        : {}),
       lines: clean,
       cell,
     };
@@ -79,6 +89,7 @@ const Worksheet = (() => {
 })();
 function editableSheet() {
   return Worksheet.encode({
+    seconds: course?.seconds,
     lesson,
     n,
     camera,
@@ -110,6 +121,7 @@ function loadSheet(data, scores) {
     popup("热身进行中", "请先退出热身，再打开练习。");
     return;
   }
+  if (data.mode >= 3) return startPractice([{ ...data, scores }]);
   modal.close();
   replace(() => {
     ({ lesson, n, mode, camera, wire, mirror } = data);

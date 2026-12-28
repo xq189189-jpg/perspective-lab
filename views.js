@@ -21,10 +21,11 @@ const Views = (() => {
       let yaw = 9 + 59 * u + xShift,
         pitch = (n === 1 ? 22 : 47 - 63 * v) + yShift,
         roll = tilt;
-      if (lesson === 1 || lesson === 3) roll += 80 * (u - 0.5);
+      if ([1, 3, 17, 18].includes(lesson)) roll += 80 * (u - 0.5);
       if (lesson === 5 || lesson === 6) roll += 40 * (v - 0.5);
       if ([7, 10, 11, 12].includes(lesson)) yaw = -49 + 98 * u + xShift * 0.6;
       if (lesson === 8) pitch = 7 + 53 * v + yShift * 0.35;
+      if (lesson === 16 || lesson === 17 || lesson === 19) pitch *= 0.77;
       const pose = [yaw * rad, pitch * rad, roll * rad];
       if (lesson === 12) pose.push((u < 0.5 ? -1 : 1) * (0.27 + 0.52 * v));
       return pose;
@@ -48,7 +49,7 @@ const Views = (() => {
     if (camera === 1 || camera === 2)
       pitch = (camera === 1 ? 1 : -1) * (18 + vertical * (limit - 18));
     // Avoid a nearly edge-on plane or a collapsed cylinder end.
-    if ([1, 3].includes(lesson) && camera !== 1 && camera !== 2)
+    if ([1, 3, 17, 18].includes(lesson) && camera !== 1 && camera !== 2)
       pitch =
         (pitch < 0 ? -1 : 1) * (16 + (Math.abs(pitch) * (limit - 16)) / limit);
     if (lesson === 8) pitch = (camera === 2 ? -1 : 1) * (4 + vertical * 65);
@@ -60,7 +61,8 @@ const Views = (() => {
       yaw = 0.6 / rad;
       if (camera !== 3) roll = 180 * lean - 90;
     }
-    if (lesson === 1 || lesson === 3) yaw = 0;
+    if ([1, 3, 17, 18].includes(lesson)) yaw = 0;
+    if (lesson === 16 || lesson === 17 || lesson === 19) pitch *= 0.77;
     const pose = [yaw * rad, pitch * rad, roll * rad];
     if (lesson === 12)
       pose.push((Math.random() < 0.5 ? -1 : 1) * range(0.28, 0.83));

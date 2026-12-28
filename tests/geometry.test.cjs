@@ -14,7 +14,7 @@ const { scene, Views } = runInNewContext(
 );
 
 test("All lessons and camera presets yield finite, bounded geometry", () => {
-  for (let lesson = 0; lesson < 14; lesson++)
+  for (let lesson = 0; lesson < 20; lesson++)
     for (let camera = 0; camera < 5; camera++) {
       const poses = Views.sheet(lesson, camera, 2, true);
       assert.equal(poses.length, 4);

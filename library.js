@@ -84,7 +84,7 @@ const dateLabel = (time) =>
     minute: "2-digit",
     hour12: false,
   });
-const modes = ["跟画", "剪影", "白纸"];
+const modes = ["跟画", "剪影", "白纸", ...practices.map((p) => p[0])];
 function recordTitle(r) {
   return (
     names[r.lesson] +
@@ -96,6 +96,7 @@ function openLesson(r) {
     popup("热身进行中", "请先退出热身后再打开历史练习。");
     return;
   }
+  if (r.mode >= 3) return startPractice([r]);
   modal.close();
   replace(() => {
     warm = null;

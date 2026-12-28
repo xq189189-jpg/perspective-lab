@@ -88,7 +88,7 @@ test("portable worksheet round trip and input limits", async () => {
     { n: 0 },
     { cell: 1 },
     { angles: [[0, 0, 0]] },
-    { lesson: 14 },
+    { lesson: 20 },
     {
       lines: [
         {

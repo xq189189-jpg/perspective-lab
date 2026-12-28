@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#17273c" />
     <title>形准 · 透视练习室</title>
-    <link rel="stylesheet" href="style.css?v=2.4" />
+    <link rel="stylesheet" href="style.css?v=3.0" />
   </head>
   <body>
     <header>
@@ -18,9 +18,10 @@
             d="M18 1 34 10 18 19 2 10Z M2 13 16.5 21V36L2 27Z M34 13 19.5 21V36L34 27Z"
           /></svg
         >形准</strong
-      ><span class="wide">透视练习室</span><small class="wide">2.4</small>
+      ><span class="wide">透视练习室</span><small class="wide">3.0</small>
       <div class="grow"></div>
-      <button id="warm">@timer 今日热身</button
+      <button id="train">专项训练</button
+      ><button id="warm">@timer 今日热身</button
       ><button id="archive">@history 练习档案</button
       ><button id="export" title="导出整张作业">@download 导出</button
       ><button id="files" title="保存与导入" aria-label="保存与导入">
@@ -66,6 +67,16 @@
       <div class="grow"></div>
       <button id="pause">暂停</button><button id="leave">退出</button>
     </div>
+    <section id="trainBar" hidden>
+      <div class="row">
+        <b id="kindName"></b><span id="track"></span>
+        <div class="grow"></div>
+        <time id="timer"></time><button id="penOnly">仅用笔</button
+        ><button id="pausePractice">暂停</button
+        ><button id="stopPractice">退出</button>
+      </div>
+      <div id="prompt"></div>
+    </section>
     <main>
       <aside>
         <div class="bar">
@@ -96,7 +107,8 @@
       </aside>
       <article>
         <div class="bar" id="drawing">
-          <button id="breakdown" hidden>@scan-line 分项批改</button>
+          <button id="gridPractice" hidden>网格</button
+          ><button id="breakdown" hidden>@scan-line 分项批改</button>
           <button id="pen" title="画笔 B">@pencil</button>
           <div id="sizes" class="row">
             <button title="细"><i></i></button
@@ -154,13 +166,14 @@
       <div id="content"></div>
     </dialog>
     <script src="icons.js?v=2"></script>
-    <script src="forms.js?v=2.3"></script>
-    <script src="geometry.js?v=2.3"></script>
-    <script src="views.js?v=2.3"></script>
-    <script src="training.js?v=2.3"></script>
-    <script src="library.js?v=2.4"></script>
-    <script src="brush.js?v=2.4"></script>
-    <script src="worksheet.js?v=2.4"></script>
-    <script src="app.js?v=2.4"></script>
+    <script src="forms.js?v=3.0"></script>
+    <script src="geometry.js?v=3.0"></script>
+    <script src="views.js?v=3.0"></script>
+    <script src="training.js?v=3.0"></script>
+    <script src="challenges.js?v=3.0"></script>
+    <script src="library.js?v=3.0"></script>
+    <script src="brush.js?v=3.0"></script>
+    <script src="worksheet.js?v=3.0"></script>
+    <script src="app.js?v=3.0"></script>
   </body>
 </html>

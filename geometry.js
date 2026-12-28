@@ -123,6 +123,8 @@ function scene([a, b, roll = 0, twist = 0.42], lesson, wire, detail = 96) {
     );
   }
   if (lesson === 0) prism(square, -1, 1);
+  if (lesson >= 14 && lesson <= 19)
+    structure.solid = solidMesh(lesson, detail, project, faces, edges);
   if (lesson === 1) cylinder(0.91, -1.16, 1.16);
   if (lesson === 2 || lesson === 13)
     prism(
@@ -325,4 +327,104 @@ function path(c, ps, color, w = 0, dash = []) {
     c.fillStyle = color;
     c.fill();
   }
+}
+
+// Mesh formed from two or three horizontal sections; a one-point section is an apex.
+function solidMesh(id, res, project, faces, edges) {
+  const roundSide = id === 17 || id === 18;
+  const sides = roundSide ? res : id === 14 ? 3 : id === 15 ? 6 : 4;
+  const levels =
+    id === 19
+      ? [
+          [-1.4, 0],
+          [0, 1.4],
+          [1.4, 0],
+        ]
+      : [
+          [-1.1, id === 18 ? 0.51 : id === 16 || id === 17 ? 0 : 1.06],
+          [1.1, 1.06],
+        ];
+  const rings = levels.map(([y, r]) =>
+    Array.from({ length: r ? sides : 1 }, (_, j) => {
+      let t = (2 * PI * j) / sides + (sides === 4 ? PI / 4 : 0);
+      return project([r * cos(t), y, r * sin(t)]);
+    }),
+  );
+
+  const at = (level, j) => rings[level][j % rings[level].length];
+  function face(vertices, light) {
+    const front =
+      vertices.reduce((sum, [x, y], i) => {
+        const next = vertices[(i + 1) % vertices.length];
+        return sum + x * next[1] - y * next[0];
+      }, 0) > 0;
+    if (front) faces.push({ ps: vertices, light });
+    return front;
+  }
+  const caps = rings.map(
+    (ring, j) =>
+      ring.length > 1 &&
+      (j === 0 || j === rings.length - 1) &&
+      face(j === 0 ? ring : ring.slice().reverse(), j === 0 ? 0.94 : 0.42),
+  );
+  const panels = [];
+  for (let k = 0; k < rings.length - 1; k++) {
+    let side = [];
+    for (let j = 0; j < sides; j++) {
+      const ps = Array.from(
+        new Set([at(k, j + 1), at(k, j), at(k + 1, j), at(k + 1, j + 1)]),
+      );
+      const light =
+        0.55 + 0.27 * cos((2 * PI * (j + 0.5)) / sides + 0.4) - k * 0.15;
+      side.push(face(ps, light));
+    }
+    panels.push(side);
+    for (let j = 0; j < sides; j++) {
+      const previous = side[(j + sides - 1) % sides];
+      if (!roundSide || side[j] !== previous)
+        edges.push([
+          at(k, j),
+          at(k + 1, j),
+          side[j] || previous,
+          null,
+          id === 19 ? (k ? "下锥棱" : "上锥棱") : roundSide ? "侧轮廓" : "侧棱",
+        ]);
+    }
+  }
+  rings.forEach((ring, k) => {
+    if (ring.length === 1) return;
+    for (let j = 0; j < sides; j++) {
+      const seen = !!(caps[k] || panels[k - 1]?.[j] || panels[k]?.[j]);
+      edges.push([
+        at(k, j),
+        at(k, j + 1),
+        seen,
+        null,
+        id === 19 ? "腰面" : k ? "底面" : "顶面",
+      ]);
+    }
+  });
+  return rings;
+}
+
+const lengthOf = ([a, b]) => hypot(b[0] - a[0], b[1] - a[1]);
+function samplePath(segments) {
+  let out = [],
+    offset = 0.003;
+  for (let [p, q] of segments) {
+    const len = lengthOf([p, q]);
+    for (; offset < len; offset += 0.006)
+      out.push([
+        p[0] + ((q[0] - p[0]) * offset) / len,
+        p[1] + ((q[1] - p[1]) * offset) / len,
+      ]);
+    offset -= len;
+  }
+  return out;
+}
+function direction([a, b]) {
+  return Math.atan2(b[1] - a[1], b[0] - a[0]);
+}
+function error(a, b) {
+  return (abs(Math.asin(sin(a - b))) * 180) / PI;
 }

@@ -133,3 +133,31 @@ function construction(c, edges, d) {
     ]);
   }
 }
+
+function solidStep(c, s, d, stage) {
+  const rows = s.structure.solid;
+  const base = rows[1];
+  const loop = (points, color) =>
+    path(c, [...points, points[0]], color, 1.5 / d);
+  loop(base, "#173957");
+  if (base.length === 4)
+    for (let j = 0; j < 2; j++)
+      path(c, [base[j], base[j + 2]], "#9caec8", 1 / d, [3 / d, 3 / d]);
+  if (stage === 0) return;
+  const center = (r) => {
+    const mean = r.reduce(
+      (v, p) => [
+        v[0] + p[0] * (7 - p[2]),
+        v[1] + p[1] * (7 - p[2]),
+        v[2] + 1 * (7 - p[2]),
+      ],
+      [0, 0, 0],
+    );
+    return [mean[0] / mean[2], mean[1] / mean[2]];
+  };
+  rows.forEach((r) => {
+    if (r !== base && r.length > 1) loop(r, "#2678c8");
+    marker(c, center(r), d, "#e46338", 4);
+  });
+  path(c, rows.map(center), "#3265bf", 1.5 / d, [4 / d, 3 / d]);
+}
