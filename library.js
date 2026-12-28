@@ -356,10 +356,17 @@ async function archive() {
       if (!tab) item.append(img);
       const actions = document.createElement("div");
       actions.className = "row actions";
+      if (r.sheet) {
+        const edit = document.createElement("button");
+        edit.textContent = "继续画";
+        edit.className = "primary";
+        edit.onclick = () => resumeWork(r);
+        actions.append(edit);
+      }
       if (r.angles) {
         const retry = document.createElement("button");
         retry.textContent = "原角度再练";
-        retry.className = "primary";
+        if (!r.sheet) retry.className = "primary";
         retry.onclick = () => openLesson(r);
         actions.append(retry);
       }

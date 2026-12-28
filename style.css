@@ -1165,3 +1165,157 @@ dialog:has(#library) {
     min-height: 720px;
   }
 }
+
+#rubModes[hidden],
+#sizes[hidden],
+#drawing.reviewing #rubModes {
+  display: none;
+}
+#rubModes {
+  gap: 0;
+  padding: 2px;
+}
+#rubModes button {
+  font-size: 12px;
+  padding: 4px 6px;
+}
+#rubCursor {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  border: 1.5px solid #305fd1;
+  background: #fff9;
+  box-shadow: 0 0 0 1px #fff8;
+}
+.board {
+  overflow: hidden;
+}
+#paper.erasing {
+  cursor: cell;
+}
+#brushPanel {
+  display: grid;
+  gap: 14px;
+}
+#brushPanel .preview {
+  position: relative;
+  border-radius: 12px;
+  background:
+    radial-gradient(#d6e2f2 0.8px, transparent 1px) center/16px 16px,
+    #f5f8ff;
+  height: 104px;
+}
+.preview span {
+  position: absolute;
+  top: 6px;
+  left: 12px;
+  font-size: 11px;
+  color: #59718e;
+}
+#brushPanel label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+#brushPanel output {
+  margin-left: auto;
+  color: #2657be;
+  font: 600 14px monospace;
+}
+#brushPanel input {
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+#brushPanel input[type="range"] {
+  width: 100%;
+  margin: 0;
+}
+#brushPanel input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+}
+#brushPanel p {
+  margin: 0;
+  font-size: 12px;
+  color: #596e8a;
+}
+@media (max-width: 740px) {
+  #rubModes button {
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+  #drawing button {
+    padding-inline: 3px;
+  }
+}
+@media (max-width: 389px) {
+  #drawing #progress {
+    display: none;
+  }
+}
+
+header #export {
+  border-radius: 7px 0 0 7px;
+}
+header #files {
+  margin-left: -10px;
+  background: #34465d;
+  color: white;
+  border-left: 1px solid #617187;
+  border-radius: 0 7px 7px 0;
+  padding-inline: 6px;
+}
+header #files:hover,
+header #export:hover {
+  background: #425879;
+}
+#fileMenu {
+  display: grid;
+  gap: 7px;
+}
+#fileMenu > b {
+  margin-top: 6px;
+}
+#fileMenu button {
+  flex-direction: column;
+  align-items: flex-start;
+  white-space: normal;
+  text-align: left;
+  gap: 3px;
+}
+#fileMenu strong {
+  font-size: 14px;
+  letter-spacing: 0;
+  color: #253f5c;
+}
+#fileMenu span {
+  font-size: 12px;
+  color: #627898;
+}
+#fileError {
+  font-size: 13px;
+  color: #ae3945;
+}
+@media (max-width: 740px) {
+  header #files {
+    margin-left: -2px;
+    padding-inline: 3px;
+  }
+  header #files svg {
+    width: 14px;
+  }
+  #content .actions button {
+    padding: 6px 7px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  header #export svg {
+    display: none;
+  }
+}

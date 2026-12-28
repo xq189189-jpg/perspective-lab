@@ -339,10 +339,11 @@ function ink(c, l, d) {
       width * (0.32 + 1.3 * l.ps[j][2]),
     );
 }
-function paint(c, w, h, output = false) {
+function paint(c, w, h, output = false, onlyCell = null) {
   const focus = !output && zoom;
   for (let i = 0; i < scenes.length; i++) {
-    if (focus && i !== cell) continue;
+    if ((focus && i !== cell) || (onlyCell !== null && i !== onlyCell))
+      continue;
     let b = box(i, w, h, focus),
       d = b.d,
       selected = i === cell && !output,
@@ -441,6 +442,11 @@ function render() {
   $("serial").textContent = "NO. " + num(group());
   $("progress").textContent =
     new Set(lines.map((l) => l.i)).size + " / " + n * n + " 格";
+  $("sizes").hidden = eraser;
+  $("rubModes").hidden = !eraser;
+  select("rubModes", Brush.options.whole ? 1 : 0);
+  $("rubCursor").hidden = true;
+  paper.classList.toggle("erasing", eraser && !result);
   $("undo").disabled = !past.length;
   $("redo").disabled = !future.length;
   $("zoom").disabled = n === 1;
@@ -508,9 +514,9 @@ function distance(p, a, b) {
     );
   return hypot(p[0] - a[0] - t * x, p[1] - a[1] - t * y);
 }
-function save() {
+function save(before = lines) {
   past.push({
-    lines: lines.slice(),
+    lines: before.slice(),
     angles: angles.slice(),
     original: original.slice(),
   });
@@ -588,6 +594,11 @@ $("stylus").onclick = () => {
   only = !only;
   render();
 };
+$("tuning").onclick = brushPanel;
+bind("rubModes", (i) => {
+  Brush.set({ whole: i === 1 });
+  render();
+});
 $("pen").onclick = () => {
   eraser = false;
   render();
@@ -680,15 +691,105 @@ bind("grids", (i) => {
 });
 let frame = 0;
 function schedule() {
-  if (!frame)
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      redraw();
-    });
+  if (frame) return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    if (!drag) return;
+    const c = paper.getContext("2d"),
+      w = paper.clientWidth,
+      h = paper.clientHeight,
+      b = box(drag.i);
+    c.save();
+    c.beginPath();
+    c.rect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
+    c.clip();
+    c.clearRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
+    paint(c, w, h, false, drag.i);
+    c.restore();
+  });
 }
+function cancelDrag() {
+  if (!drag) return;
+  if (drag.before) lines = drag.before;
+  if (drag.el === model) angles[drag.i] = drag.start;
+  drag = null;
+  render();
+}
+let gesture = null;
+function tapStart(e) {
+  if (e.pointerType !== "touch" || only || result || !Brush.options.gestures)
+    return;
+  if (!gesture) {
+    if (!drag || drag.el !== paper || drag.origin.pointerType !== "touch")
+      return;
+    if (e.timeStamp - drag.origin.timeStamp > 160 || drag.travel > 12) return;
+    gesture = {
+      points: new Map([[drag.id, drag.origin]]),
+      time: drag.origin.timeStamp,
+      count: 1,
+      valid: true,
+    };
+    cancelDrag();
+  }
+  gesture.points.set(e.pointerId, e);
+  gesture.count++;
+  paper.setPointerCapture(e.pointerId);
+}
+function tapEnd(e) {
+  if (!gesture?.points.has(e.pointerId)) return;
+  const origin = gesture.points.get(e.pointerId);
+  if (
+    hypot(e.clientX - origin.clientX, e.clientY - origin.clientY) > 14 ||
+    e.type === "pointercancel"
+  )
+    gesture.valid = false;
+  if (e.type === "pointermove") return;
+  gesture.points.delete(e.pointerId);
+  if (gesture.points.size) return;
+  const { count, time, valid } = gesture;
+  gesture = null;
+  if (valid && e.timeStamp - time <= 350) {
+    if (count === 2) $("undo").click();
+    if (count === 3) $("redo").click();
+  }
+}
+paper.addEventListener("pointerdown", tapStart, true);
+for (const type of ["pointermove", "pointerup", "pointercancel"])
+  paper.addEventListener(type, tapEnd, true);
+function cursor(e) {
+  const cursor = $("rubCursor");
+  cursor.hidden = !eraser || !!result || !!gesture;
+  if (!cursor.hidden) {
+    const r = Brush.options.radius;
+    cursor.style.width = cursor.style.height = 2 * r + "px";
+    cursor.style.transform =
+      "translate(" + (e.offsetX - r) + "px," + (e.offsetY - r) + "px)";
+  }
+}
+paper.onpointerleave = () => {
+  $("rubCursor").hidden = true;
+};
+window.addEventListener("blur", () => {
+  gesture = null;
+  cancelDrag();
+});
+// Keep toolbar taps from altering the active cell during a pen stroke.
+document.addEventListener(
+  "click",
+  (e) => {
+    if (drag && e.target.closest("button")) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  },
+  true,
+);
 for (let el of [paper, model]) {
   let ref = el === model;
   el.onpointerdown = (e) => {
+    if (gesture) return;
+    if (e.pointerType === "pen" && drag?.origin.pointerType === "touch")
+      cancelDrag();
     if (
       drag ||
       e.button !== 0 ||
@@ -717,6 +818,8 @@ for (let el of [paper, model]) {
       y: e.clientY,
       active: false,
       origin: e,
+      travel: 0,
+      erasing: eraser,
     };
     if (ref) step = 2;
   };
@@ -725,36 +828,32 @@ for (let el of [paper, model]) {
     let p = [
       ((e.clientX - rect.left - b.x) / b.d) * (mirror ? -1 : 1),
       (e.clientY - rect.top - b.y) / b.d,
-      e.pressure || 0.5,
+      e.pressure || drag.stroke?.ps.at(-1)?.[2] || 0.5,
     ];
     if (abs(p[0]) > b.w / 2 / b.d || abs(p[1]) > b.h / 2 / b.d) {
       drag.out = true;
+      drag.lastRub = null;
       return;
     }
-    if (eraser)
-      lines = lines.filter(
-        (l) =>
-          l.i !== i ||
-          !l.ps.some((q, j) => j && distance(p, l.ps[j - 1], q) < 10 / b.d),
-      );
-    else {
+    if (drag.erasing) {
+      lines = Brush.erase(lines, i, drag.lastRub || p, p, b.d);
+      drag.lastRub = p;
+    } else {
       if (drag.out || !drag.stroke) {
         drag.stroke = {
           i,
           width: [0.0035, 0.0065, 0.011][size],
           ps: [],
-          pressure: e.pointerType === "pen",
+          pressure: e.pointerType === "pen" && Brush.options.pressure,
         };
         lines.push(drag.stroke);
         drag.out = false;
       }
-      let ps = drag.stroke.ps,
-        last = ps.at(-1);
-      if (last && hypot(last[0] - p[0], last[1] - p[1]) < 0.0008) return;
-      ps.push(p);
+      Brush.append(drag.stroke, p, b.d);
     }
   }
   el.onpointermove = (e) => {
+    if (!ref) cursor(e);
     if (drag?.el !== el || drag.id !== e.pointerId) return;
     const { i, x, y, start } = drag;
     if (ref) {
@@ -772,9 +871,11 @@ for (let el of [paper, model]) {
       schedule();
       return;
     }
+    drag.travel = max(drag.travel, hypot(e.clientX - x, e.clientY - y));
     if (!drag.active) {
-      if (hypot(e.clientX - x, e.clientY - y) < 1.2) return;
-      save();
+      if (drag.travel < 1.2) return;
+      drag.before = lines;
+      if (!drag.erasing) lines = lines.slice();
       drag.active = true;
       sample(drag.origin);
     }
@@ -785,13 +886,23 @@ for (let el of [paper, model]) {
   el.onpointerup = (e) => {
     if (drag?.id === e.pointerId && drag.active && !ref) sample(e);
   };
+  el.onpointercancel = (e) => {
+    if (drag?.id === e.pointerId) cancelDrag();
+  };
   el.onlostpointercapture = (e) => {
     if (drag?.id !== e.pointerId) return;
-    if (!ref && eraser && !drag.active) {
-      save();
+    if (!ref && drag.erasing && !drag.active) {
+      drag.before = lines;
       sample(drag.origin);
     }
-    lines = lines.filter((l) => l.ps.length > 1);
+    if (drag.before && lines !== drag.before) {
+      lines = lines.filter((l) => l.ps.length > 1);
+      if (
+        lines.length !== drag.before.length ||
+        lines.some((l, i) => l !== drag.before[i])
+      )
+        save(drag.before);
+    }
     drag = null;
     render();
   };
@@ -1088,6 +1199,7 @@ function download(c) {
   a.click();
 }
 $("export").onclick = () => download(picture());
+$("files").onclick = fileMenu;
 $("transparent").onclick = () => {
   const c = document.createElement("canvas"),
     ctx = c.getContext("2d");
@@ -1143,6 +1255,11 @@ $("grade").onclick = () => {
     score: avg("score"),
     img: picture(1500).toDataURL("image/webp", 0.91),
   };
+  try {
+    record.sheet = editableSheet();
+  } catch {
+    popup("笔迹超出限制", "这次核对只保留作业图与题目角度，建议另存透明笔迹。");
+  }
   storeDraft();
   library.save(record).then((saved) => {
     if (!saved && !modal.open)
@@ -1254,9 +1371,13 @@ $("next").onclick = () => {
 $("help").onclick = () =>
   popup(
     "练习指南",
-    "<b>选格与示范</b><p>默认随机机位。换角度会刷新整张纸，点「换本格」只更换选中的空格。点格子选中，拖动参考模型旋转。落笔后锁定这一格。点击分步小图看结构，也可用单格模式放大。多项目课程可点标题切换。</p><b>核对与修正</b><p>青绿为参考、橙色为漏画、红色为偏离。点格子查看错因，继续修改后可再核对。画穿开启时，虚线也要画。均分只统计已画的格子，完成格数单独显示。结构练习可点「分项批改」检查各部件的覆盖率。使用「重练本格」可在原角度再试一次，核对后查看分数变化。</p><b>快捷键</b><p>R 换角度　M 镜像　C 清当前格　N 下一张　Enter 核对或修改　方向键切格　Ctrl+Z 撤销</p>档案只存在本浏览器，重要作品请导出。",
+    "<b>选格与示范</b><p>默认随机机位。换角度会刷新整张纸，点「换本格」只更换选中的空格。点格子选中，拖动参考模型旋转。落笔后锁定这一格。点击分步小图看结构，也可用单格模式放大。多项目课程可点标题切换。</p><b>核对与修正</b><p>青绿为参考、橙色为漏画、红色为偏离。点格子查看错因，继续修改后可再核对。画穿开启时，虚线也要画。均分只统计已画的格子，完成格数单独显示。结构练习可点「分项批改」检查各部件的覆盖率。使用「重练本格」可在原角度再试一次，核对后查看分数变化。</p><b>画笔和作品</b><p>点画笔栏的调节图标设置防抖、压感和橡皮半径。橡皮可局部擦除或按整笔删除。双指轻点撤销，三指轻点重做。导出旁的箭头可保存透明笔迹或可编辑的练习文件。新版档案可点「继续画」恢复笔迹。</p><b>快捷键</b><p>B 画笔　E 橡皮　R 换角度　M 镜像　C 清当前格　N 下一张　Enter 核对或修改　方向键切格　Ctrl+Z 撤销</p>档案只存在本浏览器，重要作品请导出。",
   );
 window.onkeydown = (e) => {
+  if (e.key === "Escape" && drag) {
+    cancelDrag();
+    return;
+  }
   if (
     modal.open ||
     drag ||
@@ -1267,8 +1388,10 @@ window.onkeydown = (e) => {
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   let id =
     e.ctrlKey || e.metaKey
-      ? { z: "undo", y: "redo" }[key]
+      ? { z: e.shiftKey ? "redo" : "undo", y: "redo" }[key]
       : {
+          b: "pen",
+          e: "eraser",
           r: "shuffle",
           m: "mirror",
           c: "clear",
@@ -1310,7 +1433,10 @@ function storeDraft() {
           previousScores,
         }),
       );
-  } catch {}
+  } catch {
+    $("status").textContent = "草稿未保存，请通过导出菜单保存练习文件";
+    $("progress").textContent = "草稿未保存";
+  }
 }
 function queueDraft() {
   clearTimeout(saveTimer);
