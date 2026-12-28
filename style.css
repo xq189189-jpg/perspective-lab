@@ -696,3 +696,27 @@ summary {
     height: 50px;
   }
 }
+#reroll {
+  font-size: 12px;
+  gap: 3px;
+  color: var(--blue);
+  padding-inline: 4px;
+}
+@media (max-width: 1100px) {
+  #reroll svg {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  #reroll {
+    font-size: 11px;
+    padding-inline: 1px;
+  }
+  #number {
+    font-size: 11px;
+  }
+  #prev,
+  #forward {
+    padding-inline: 2px;
+  }
+}

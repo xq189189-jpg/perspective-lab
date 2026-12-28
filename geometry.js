@@ -1,4 +1,4 @@
-function scene([a, b, roll = 0], lesson, wire) {
+function scene([a, b, roll = 0], lesson, wire, detail = 96) {
   let faces = [],
     edges = [],
     points = [];
@@ -60,9 +60,9 @@ function scene([a, b, roll = 0], lesson, wire) {
   ];
   function cylinder(r, t, h) {
     prism(
-      Array.from({ length: 96 }, (_, i) => [
-        r * cos((i * PI) / 48),
-        r * sin((i * PI) / 48),
+      Array.from({ length: detail }, (_, i) => [
+        r * cos((i * PI * 2) / detail),
+        r * sin((i * PI * 2) / detail),
       ]),
       t,
       h,
@@ -114,7 +114,7 @@ function scene([a, b, roll = 0], lesson, wire) {
       edges.push([ps[j], ps[(j + 1) % ps.length], visible(ps[j])]);
   };
   const circle = (fn) =>
-    Array.from({ length: 96 }, (_, j) => fn((j * PI) / 48));
+    Array.from({ length: detail }, (_, j) => fn((j * PI * 2) / detail));
   if (lesson === 6) {
     for (let j = -3; j <= 3; j++) {
       let p = [-1, j * 0.24],

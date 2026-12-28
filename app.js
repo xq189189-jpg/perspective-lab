@@ -125,7 +125,7 @@ let lesson = 0,
   drag = null,
   warm = null,
   records = [],
-  phase = 0;
+  original = [];
 const num = (i) => String(i + 1).padStart(2, "0"),
   group = () => groups.findIndex((g) => g.includes(lesson)),
   activeLines = (i) => lines.filter((l) => l.i === i);
@@ -157,32 +157,10 @@ function replace(fn) {
     fn();
   };
 }
-function pose(i) {
-  let u = n === 1 ? 0.5 : (i % n) / (n - 1),
-    v = n === 1 ? 0.5 : Math.floor(i / n) / (n - 1),
-    type = $("camera").selectedIndex;
-  let a = 0.14 + u * 1.02 + phase,
-    b = 0.82 - 1.09 * v,
-    r = 0;
-  if (n === 1) b = 0.38;
-  if (lesson === 8) b = 0.14 + 0.98 * v;
-  if (type === 1) b = 0.46 + 0.75 * v;
-  if (type === 2) b = -0.46 - 0.75 * v;
-  if (type === 3) r = 0.7 * (v - 0.5) + 0.28;
-  if (type === 4) {
-    a = Math.random() * 1.5;
-    b = Math.random() * 2 - 1;
-    r = Math.random() - 0.5;
-  }
-  if (lesson === 6 || lesson === 5) r += 0.7 * (v - 0.5);
-  if (lesson === 6) a += 0.4 * b;
-  if (lesson === 7 || lesson === 10) a = 0.18 + 0.8 * u + phase * 0.4;
-  return [a, b, r];
-}
 function fresh(random = false) {
-  phase = random ? Math.random() * 0.8 - 0.4 : 0;
   cell = Math.floor((n * n) / 2);
-  angles = Array.from({ length: n * n }, (_, i) => pose(i));
+  angles = Views.sheet(lesson, camera, n, wire, random ? angles : [], random);
+  original = angles.slice();
   lines = [];
   past = [];
   future = [];
@@ -455,6 +433,10 @@ function render() {
   $("warm").innerHTML =
     icons.timer + (warm ? "退出 " + (warm.step + 1) + "/3" : "今日热身");
   $("clear").disabled = !activeLines(cell).length;
+  $("reroll").disabled = !!result || !!activeLines(cell).length;
+  $("reroll").title = $("reroll").disabled
+    ? "修改并清空本格后可随机换角度"
+    : "只随机更换本格，其他格保持不变";
   $("report").hidden = !result;
   if (result) report();
   reference();
@@ -492,15 +474,24 @@ function distance(p, a, b) {
   return hypot(p[0] - a[0] - t * x, p[1] - a[1] - t * y);
 }
 function save() {
-  past.push(lines.slice());
+  past.push({
+    lines: lines.slice(),
+    angles: angles.slice(),
+    original: original.slice(),
+  });
   if (past.length > 80) past.shift();
   future = [];
   result = null;
 }
 function move(from, to) {
   if (!from.length || drag) return;
-  to.push(lines);
-  lines = from.pop();
+  to.push({ lines, angles: angles.slice(), original: original.slice() });
+  const prior = from.pop();
+  lines = prior.lines;
+  for (const { i } of lines) {
+    angles[i] = prior.angles[i];
+    original[i] = prior.original[i];
+  }
   result = null;
   render();
 }
@@ -559,14 +550,22 @@ $("zoom").onclick = () => {
 $("reset").onclick = () => {
   if (activeLines(cell).length)
     return popup("视角已锁定", "清除当前格的笔迹后即可调整视角。");
-  angles[cell] = pose(cell);
+  angles[cell] = original[cell];
   render();
 };
 $("shuffle").onclick = () => replace(() => fresh(true));
-let camera = 0;
+$("reroll").onclick = () => {
+  if (drag || result || activeLines(cell).length) return;
+  angles[cell] = Views.reroll(lesson, camera, wire, angles);
+  original[cell] = angles[cell];
+  step = 2;
+  render();
+};
+let camera = $("camera").selectedIndex;
 $("camera").onchange = (e) => {
   let v = e.target.selectedIndex;
   e.target.selectedIndex = camera;
+  e.target.blur();
   replace(() => {
     camera = v;
     e.target.selectedIndex = v;
@@ -698,10 +697,12 @@ for (let el of [paper, model]) {
     if (drag?.el !== el || drag.id !== e.pointerId) return;
     const { i, x, y, start } = drag;
     if (ref) {
+      const cylindrical = lesson === 1 || lesson === 3,
+        delta = (e.clientX - x) * 0.012 * (mirror ? -1 : 1);
       angles[i] = [
-        start[0] + (e.clientX - x) * 0.012 * (mirror ? -1 : 1),
+        start[0] + (cylindrical ? 0 : delta),
         max(-1.5, min(1.5, start[1] + (e.clientY - y) * 0.012)),
-        start[2],
+        start[2] + (cylindrical ? delta : 0),
       ];
       scenes[i] = scene(angles[i], lesson, wire);
       reference();
@@ -1131,7 +1132,7 @@ $("archive").onclick = () => {
 $("help").onclick = () =>
   popup(
     "练习指南",
-    "<b>选格与示范</b><p>点格子选中，拖动参考模型旋转。落笔后锁定这一格。点击分步小图看结构，也可用单格模式放大。多项目课程可点标题切换。</p><b>核对与修正</b><p>青绿为参考、橙色为漏画、红色为偏离。点格子查看错因，继续修改后可再核对。画穿开启时，虚线也要画。总分计算所有格，未画的格子记零分。</p><b>快捷键</b><p>R 换角度　M 镜像　C 清当前格　N 下一张　Enter 核对或修改　方向键切格　Ctrl+Z 撤销</p>档案只存在本浏览器，重要作品请导出。",
+    "<b>选格与示范</b><p>默认随机机位。换角度会刷新整张纸，点「换本格」只更换选中的空格。点格子选中，拖动参考模型旋转。落笔后锁定这一格。点击分步小图看结构，也可用单格模式放大。多项目课程可点标题切换。</p><b>核对与修正</b><p>青绿为参考、橙色为漏画、红色为偏离。点格子查看错因，继续修改后可再核对。画穿开启时，虚线也要画。总分计算所有格，未画的格子记零分。</p><b>快捷键</b><p>R 换角度　M 镜像　C 清当前格　N 下一张　Enter 核对或修改　方向键切格　Ctrl+Z 撤销</p>档案只存在本浏览器，重要作品请导出。",
   );
 window.onkeydown = (e) => {
   if (modal.open || drag || e.repeat || e.target.tagName === "SELECT") return;
@@ -1171,7 +1172,7 @@ function storeDraft() {
           angles,
           lines,
           camera,
-          phase,
+          original,
         }),
       );
   } catch {}
@@ -1195,7 +1196,8 @@ function resume() {
   ({ lesson, n, mode, wire, mirror, camera } = data);
   $("camera").selectedIndex = camera;
   fresh();
-  ({ angles, lines, cell, phase } = data);
+  ({ angles, lines, cell } = data);
+  original = data.original || angles.slice();
   render();
 }
 resume();
