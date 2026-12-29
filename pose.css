@@ -171,3 +171,64 @@ footer a {
 #categories button:focus:not(:focus-visible) {
   outline: none;
 }
+#switchRoom {
+  color: #86e6d5;
+  text-decoration: none;
+  padding: 7px 12px;
+  border: 1px solid #456171;
+  border-radius: 8px;
+}
+#switchRoom:hover {
+  background: #294158;
+}
+#shufflePhoto {
+  background: #72e3cb;
+  color: #142d3d;
+  font-weight: 700;
+}
+#photoRef {
+  cursor: grab;
+  background: white;
+}
+#photoRef:active {
+  cursor: grabbing;
+}
+#photoList {
+  width: min(36vw, 480px);
+  text-overflow: ellipsis;
+}
+#gallery {
+  width: min(1140px, 93vw);
+  max-height: 94vh;
+}
+#gallery .bar {
+  padding: 9px 16px;
+}
+#previews {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  padding: 12px;
+  gap: 8px;
+  overflow: auto;
+}
+#previews button {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border: 2px solid transparent;
+  font: 12px monospace;
+}
+#previews canvas {
+  height: auto;
+  aspect-ratio: 4/3;
+  background: #e8eef6;
+  border-radius: 5px;
+}
+#previews button[aria-current="true"] {
+  border-color: #3262cf;
+  background: #edf4ff;
+  color: #2246aa;
+}
+#previews[aria-busy="true"] {
+  opacity: 0.55;
+}

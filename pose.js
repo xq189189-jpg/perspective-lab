@@ -16,6 +16,9 @@
     crop = $("crop"),
     view = $("view"),
     action = $("action");
+  const photos =
+    new URLSearchParams(location.search).has("photos") && !window.packed;
+  let gallery;
   const labels = {
     A1: "机甲少女",
     E1: "运动少女",
@@ -126,9 +129,14 @@
   // Encrypted personal files are hosted without their key. Keep the imported
   // non-extractable key on this device and remove the fragment before fetching.
   const personal = (() => {
-    let key;
+    let key, photoIndex;
     const launch = location.hash.match(/^#personal=([\w-]{43})$/);
-    if (launch) window.history.replaceState(null, "", location.pathname);
+    if (launch)
+      window.history.replaceState(
+        null,
+        "",
+        location.pathname + (photos ? "?photos" : ""),
+      );
     async function deviceKey(next) {
       const db = await new Promise((resolve, reject) => {
         const req = indexedDB.open("xingzhun-personal", 1);
@@ -172,7 +180,8 @@
         key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, [
           "decrypt",
         ]);
-        imports.set("P2", await read("P2"));
+        if (photos) photoIndex = await read("photos/index");
+        else imports.set("P2", await read("P2"));
         try {
           await deviceKey(key);
         } catch {
@@ -181,7 +190,13 @@
       } else key = await deviceKey().catch(() => null);
       if (key) Object.assign(credits, localModels);
     }
-    return { open, read, launch: !!launch };
+    return {
+      open,
+      read,
+      launch: !!launch,
+      available: () => !!key,
+      photoIndex: () => photoIndex,
+    };
   })();
 
   const imports = new Map();
@@ -216,12 +231,13 @@
   };
   let renderer;
   try {
-    renderer = new T.WebGLRenderer({
-      canvas: ref,
-      antialias: true,
-      alpha: true,
-      preserveDrawingBuffer: true,
-    });
+    if (!photos)
+      renderer = new T.WebGLRenderer({
+        canvas: ref,
+        antialias: true,
+        alpha: true,
+        preserveDrawingBuffer: true,
+      });
   } catch {
     $("loading").textContent = "请启用浏览器的 WebGL 2 硬件加速";
     return;
@@ -899,6 +915,7 @@
   }
   paper.onpointerdown = (e) => {
     if (
+      (photos && !$("loading").hidden) ||
       current ||
       e.pointerType === "touch" ||
       (e.button !== 0 && e.button !== 5)
@@ -974,6 +991,25 @@
           b: "pencil",
           e: "rub",
         }[key];
+    if (photos) {
+      if ($("gallery").open || current) return;
+      if (!cmd && !e.altKey && e.target.tagName !== "SELECT") {
+        const control = {
+          " ": "shufflePhoto",
+          n: "shufflePhoto",
+          g: "openGallery",
+          arrowleft: "prevPhoto",
+          arrowright: "nextPhoto",
+          m: "photoFlip",
+        }[key];
+        if (control) {
+          e.preventDefault();
+          $(control).click();
+          return;
+        }
+      }
+      if (!["back", "redoInk", "pencil", "rub"].includes(button)) return;
+    }
     if (button) {
       e.preventDefault();
       $(button).click();
@@ -981,14 +1017,15 @@
   });
   new ResizeObserver(() => {
     const r = Math.min(devicePixelRatio, 2);
-    renderer.setPixelRatio(r);
-    renderer.setSize(ref.clientWidth, ref.clientHeight, false);
+    renderer?.setPixelRatio(r);
+    renderer?.setSize(ref.clientWidth, ref.clientHeight, false);
     for (const c of [ghost, paper, $("joints")]) {
       c.width = paper.clientWidth * r;
       c.height = paper.clientHeight * r;
     }
     paint();
-    schedule();
+    if (photos) gallery?.resize();
+    else schedule();
   }).observe($("stage3"));
   $("guide").onclick = () => {
     $("guide").classList.toggle("active");
@@ -1000,12 +1037,28 @@
       applyPose();
     }
   };
+  const drawings = new Map();
+  function changePaper(next) {
+    if (id) drawings.set(id, { lines, undo, redo });
+    id = next;
+    ({ lines, undo, redo } = drawings.get(next) || {
+      lines: [],
+      undo: [],
+      redo: [],
+    });
+    paint();
+  }
   async function start() {
+    if (photos)
+      gallery = createPhotoGallery({ $, ghost, changePaper, personal });
+
     try {
       await personal.open();
     } catch {
       $("tips").textContent = "个人模型未载入，请联网后重新打开个人入口文件";
     }
+    if (photos) return gallery.start();
+    $("switchRoom").hidden = !personal.available();
     category(0, personal.launch ? "P2" : "T4");
     load(pick.value);
   }
