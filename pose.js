@@ -62,11 +62,127 @@
     ],
   };
   const rigged = (id) => !!rigs[id] || id === "G4";
-  for (const k in credits)
-    pick.add(
-      new Option(k + "　" + labels[k] + (rigged(k) ? "　· 动态" : ""), k),
+  const categories = [
+    ["全部模型", Object.keys(labels), 0],
+    ["动态人物", ["T4", "A1", "E1", "P1", "P2"], 0],
+    ["头肩与头发", ["E1", "T4", "A1", "P1", "P2", "P3", "A3", "F1"], 1],
+    ["手部", ["A1", "E1", "P1", "P2"], 3],
+    ["躯干结构", ["F2", "A3", "F1", "E1", "A1", "T4", "P1", "P2"], 2],
+    ["腿脚", ["D3", "G4", "G1"], 0],
+    ["鞋履", ["U3", "U2", "S2", "S3"], 0],
+  ];
+  const groups = $("categories");
+  function pool(index) {
+    return categories[index][1].filter((k) => Object.hasOwn(credits, k));
+  }
+  function category(index, want) {
+    const ids = pool(index);
+    const chosen = ids.includes(want) ? want : ids[0];
+    pick.replaceChildren(
+      ...ids.map(
+        (k) =>
+          new Option(k + "　" + labels[k] + (rigged(k) ? "　· 动态" : ""), k),
+      ),
     );
-  $("total").textContent = pick.length + " 款参考";
+    pick.value = chosen;
+    groups.dataset.current = index;
+    Array.from(groups.children).forEach((b, i) => {
+      b.textContent = categories[i][0] + "  " + pool(i).length;
+      b.setAttribute("aria-pressed", String(index === i));
+    });
+    $("total").textContent = Object.keys(credits).length + " 款参考";
+    $("importLocal").hidden =
+      !!window.packed || Object.keys(credits).length === 16;
+  }
+  function currentGroup() {
+    return Number(groups.dataset.current || 0);
+  }
+  function defaultCrop(k) {
+    if (k === "F2") return 0;
+    if (currentGroup() === 3) return Math.random() < 0.5 ? 3 : 4;
+    return categories[currentGroup()][2];
+  }
+  function chooseOne(items) {
+    return items[Math.floor(Math.random() * items.length)];
+  }
+  categories.forEach((_, i) => {
+    const button = document.createElement("button");
+    button.onclick = () => {
+      remember();
+      category(i);
+      load(pick.value);
+    };
+    groups.append(button);
+  });
+  $("drawModel").onclick = () => {
+    const next = chooseOne(pool(currentGroup()).filter((k) => k !== id));
+    if (!next) return;
+    remember();
+    category(currentGroup(), next);
+    action.selectedIndex = 0;
+    load(next);
+  };
+
+  // Encrypted personal files are hosted without their key. Keep the imported
+  // non-extractable key on this device and remove the fragment before fetching.
+  const personal = (() => {
+    let key;
+    const launch = location.hash.match(/^#personal=([\w-]{43})$/);
+    if (launch) window.history.replaceState(null, "", location.pathname);
+    async function deviceKey(next) {
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open("xingzhun-personal", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("keys");
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => resolve(req.result);
+      });
+      try {
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction("keys", next ? "readwrite" : "readonly");
+          const store = tx.objectStore("keys");
+          const op = next ? store.put(next, "v1") : store.get("v1");
+          tx.oncomplete = () => resolve(op.result);
+          tx.onabort = () => reject(tx.error);
+        });
+      } finally {
+        db.close();
+      }
+    }
+    async function read(k) {
+      const response = await fetch("personal/" + k + ".bin");
+      if (!response.ok) throw Error("模型载入失败");
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      return crypto.subtle.decrypt(
+        {
+          name: "AES-GCM",
+          iv: bytes.subarray(0, 12),
+          additionalData: new TextEncoder().encode(k),
+        },
+        key,
+        bytes.subarray(12),
+      );
+    }
+    async function open() {
+      if (window.packed) return;
+      if (launch) {
+        const raw = Uint8Array.from(
+          atob(launch[1].replaceAll("-", "+").replaceAll("_", "/") + "="),
+          (c) => c.charCodeAt(0),
+        );
+        key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, [
+          "decrypt",
+        ]);
+        imports.set("P2", await read("P2"));
+        try {
+          await deviceKey(key);
+        } catch {
+          $("tips").textContent = "浏览器未保存个人入口，请下次用入口文件打开";
+        }
+      } else key = await deviceKey().catch(() => null);
+      if (key) Object.assign(credits, localModels);
+    }
+    return { open, read, launch: !!launch };
+  })();
 
   const imports = new Map();
   $("importLocal").hidden = !!window.packed;
@@ -87,17 +203,13 @@
         ).join("") !== localModels[k][3]
       )
         continue;
-      if (!imports.has(k))
-        pick.add(
-          new Option(k + "　" + labels[k] + (rigged(k) ? "　· 动态" : ""), k),
-        );
       credits[k] = localModels[k];
       imports.set(k, data);
       first ??= k;
     }
     if (first) {
       remember();
-      $("total").textContent = pick.length + " 款参考";
+      category(0, first);
       load(first);
     } else if (files.length)
       $("status3").textContent = "请选用配套的 P1、P2、P3 或 S3.glb";
@@ -152,10 +264,11 @@
     world = (o) => o.getWorldPosition(new V()),
     clean = () => Object.assign(state, { dx: 0, dy: 0, zoom: 1 });
   function remember() {
-    if (!model) return;
+    if (!model || !$("loading").hidden) return;
     history.push(
       structuredClone({
         id,
+        group: currentGroup(),
         state,
         crop: crop.selectedIndex,
         style,
@@ -167,7 +280,11 @@
     $("again").disabled = false;
   }
   function generate() {
-    const t = (rigs[id] ? action.selectedIndex : 0) || Math.floor(rand(1, 6)),
+    const t =
+        (rigs[id] ? action.selectedIndex : 0) ||
+        chooseOne(
+          [1, 2, 3, 4, 5, 7, 8, 9, 10].filter((x) => x !== state.pose?.t),
+        ),
       s = sign(),
       u = rand(0.65, 1),
       v = rand(-1, 1);
@@ -178,6 +295,11 @@
       [-7, 18, 13],
       [13, 44, 9],
       [26, 20, 8],
+      [0, 0, 0],
+      [-9, 28, 17],
+      [24, 32, 14],
+      [5, 18, 13],
+      [13, 35, 18],
     ][t] || [0, 0, 0];
     return {
       variant: Math.floor(rand(0, 7)),
@@ -198,6 +320,11 @@
           a ? [144, 4, 22, 5, 13, 16] : [65, 17, 38, 0, 8, 20],
           a ? [17, 76, 12, -9, 12, 19] : [25, 8, 111, 29, 37, 14],
           a ? [35, 39, 37, 66, 94, 20] : [22, 19, 66, 53, 83, 21],
+          null,
+          a ? [128, 19, 32, 22, 30, 26] : [97, 12, 25, -8, 11, 28],
+          a ? [19, 53, 18, 55, 59, 18] : [37, -24, 23, -21, 14, 9],
+          a ? [88, 0, 13, 19, 25, 16] : [89, 9, 18, -12, 44, 31],
+          a ? [14, 29, 101, 71, 85, 8] : [43, -20, 30, 0, 7, 5],
         ][t] || [0, 0, 0, 0, 0, 0];
         return p
           .map((x, i) => x * u + rand(-1, 1) * [10, 10, 11, 5, 5, 4][i])
@@ -338,13 +465,18 @@
       tmp = new V();
     const tan = Math.tan((cam.fov * rad) / 2),
       focus = crop.selectedIndex;
-    let dist = 0;
+    let dist = 0,
+      handDepth = 0;
     if (focus && rigs[id]) {
       const [waist, , neck, head] = rigs[id][0].split(" ").map(bone);
       const unit = world(head).distanceTo(world(waist)) * 3.4;
       if (focus === 1) target.copy(world(neck)).lerp(world(head), 0.68);
       if (focus === 2) target.copy(world(waist)).lerp(world(neck), 0.38);
-      if (focus >= 3) target.copy(world(limbs(focus === 3 ? "L" : "R")[2]));
+      if (focus >= 3) {
+        const [, elbow, wrist] = limbs(focus === 3 ? "L" : "R");
+        target.copy(world(wrist)).lerp(world(elbow), -0.22);
+        handDepth = unit * 0.115;
+      }
       dist =
         (unit * [0, 0.23, 0.32, 0.105, 0.105][focus]) /
           (tan * Math.min(cam.aspect, 1)) +
@@ -367,8 +499,11 @@
       }
     }
     dist /= state.zoom;
-    cam.near = dist / 1000;
-    cam.far = dist * 100 + height;
+    // Clip foreground body parts when studying a wrist from the far side.
+    cam.near = handDepth
+      ? Math.max(dist / 1000, dist - handDepth)
+      : dist / 1000;
+    cam.far = handDepth ? dist + handDepth : dist * 100 + height;
     cam.updateProjectionMatrix();
     cam.position
       .set(
@@ -466,7 +601,10 @@
   }
   async function load(k, prev) {
     const token = ++request;
+    $("pose").disabled = $("mix").disabled = true;
     $("loading").hidden = false;
+    $("loading").onclick = null;
+    $("loading").style.pointerEvents = "none";
     $("loading").textContent = "正在载入 " + labels[k] + "…";
     try {
       let g;
@@ -477,6 +615,8 @@
         g = await loader.parseAsync(bytes.buffer, "");
       } else if (imports.has(k))
         g = await loader.parseAsync(imports.get(k).slice(0), "");
+      else if (Object.hasOwn(localModels, k))
+        g = await loader.parseAsync(await personal.read(k), "");
       else g = await loader.loadAsync("models/" + k + ".glb");
       if (token !== request) {
         dispose(g.scene);
@@ -539,21 +679,24 @@
         : "静态";
       $("pose").disabled = !rigged(k) && !["F2", "G1"].includes(k);
       $("pose").textContent =
-        k === "F2" ? "换扭转　P" : k === "G1" ? "换体块　P" : "换姿势　P";
+        k === "F2" ? "换扭转　P" : k === "G1" ? "换体块　P" : "随机动作　P";
+      $("pose").hidden = $("pose").disabled;
+      $("mix").disabled = false;
+      $("mix").hidden = $("pose").disabled;
       action.hidden = !rigs[k];
       $("twisting").hidden = k !== "F2";
       $("guide").disabled = !rigs[k];
       crop.disabled = !rigs[k] && !["A3", "F1", "P3"].includes(k);
       crop.options[3].disabled = crop.options[4].disabled =
         !rigs[k] || k === "T4";
-      crop.selectedIndex = prev?.crop || 0;
+      crop.selectedIndex = prev?.crop ?? defaultCrop(k);
       if (prev) {
         state = prev.state;
         style = prev.style;
         action.selectedIndex = prev.action;
         view.selectedIndex = prev.view;
       } else {
-        clean();
+        angle();
         state.pose = generate();
         style = meshes.some((m) => m.material.map) ? 0 : 1;
       }
@@ -566,8 +709,9 @@
     } catch (e) {
       console.error(e);
       if (token === request) {
-        $("loading").textContent = "载入失败，请重新选择模型或刷新";
-        pick.value = id || k;
+        $("loading").textContent = "载入失败，点此重试";
+        $("loading").style.pointerEvents = "auto";
+        $("loading").onclick = () => load(k, prev);
       }
     }
   }
@@ -578,25 +722,32 @@
   $("again").disabled = true;
   $("again").onclick = () => {
     const prev = history.pop();
-    if (prev) load(prev.id, prev);
+    if (prev) {
+      category(prev.group, prev.id);
+      load(prev.id, prev);
+    }
     $("again").disabled = !history.length;
   };
   $("angle").onclick = view.onchange = () => {
     remember();
     angle();
   };
-  $("pose").onclick = action.onchange = () => {
-    if (!model) return;
+  $("pose").onclick = action.onchange = (event) => {
+    if (!model || !$("loading").hidden) return;
     remember();
+    if (event.currentTarget !== action) action.selectedIndex = 0;
     const last = state.pose;
     state.pose = generate();
-    if (id === "G1") state.pose.variant = (last.variant + 1) % 7;
+    if (id === "G1" && last.variant === state.pose.variant)
+      state.pose.variant = (last.variant + 1) % 7;
     clean();
     applyPose();
   };
   $("mix").onclick = () => {
-    if (!model) return;
+    if (!model || !$("loading").hidden) return;
     remember();
+    action.selectedIndex = 0;
+    view.selectedIndex = 0;
     angle();
     const last = state.pose;
     state.pose = generate();
@@ -815,7 +966,14 @@
         : key === "y"
           ? "redoInk"
           : null
-      : { " ": "mix", r: "angle", p: "pose", b: "pencil", e: "rub" }[key];
+      : {
+          n: "drawModel",
+          " ": "mix",
+          r: "angle",
+          p: "pose",
+          b: "pencil",
+          e: "rub",
+        }[key];
     if (button) {
       e.preventDefault();
       $(button).click();
@@ -842,5 +1000,14 @@
       applyPose();
     }
   };
-  load(pick.value);
+  async function start() {
+    try {
+      await personal.open();
+    } catch {
+      $("tips").textContent = "个人模型未载入，请联网后重新打开个人入口文件";
+    }
+    category(0, personal.launch ? "P2" : "T4");
+    load(pick.value);
+  }
+  start();
 })();

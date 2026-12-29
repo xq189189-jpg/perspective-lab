@@ -43,7 +43,7 @@ const Worksheet = (() => {
     }
     check(Array.isArray(lines) && lines.length <= 30000);
     let count = 0;
-    const clean = lines.map(({ i, width, pressure, ps, rough }) => {
+    const clean = lines.map(({ i, width, pressure, ps }) => {
       check(
         int(i, 0, n * n - 1) &&
           bounded(width, 0.0001, 0.1) &&
@@ -68,9 +68,6 @@ const Worksheet = (() => {
         width,
         pressure: pressure === true,
         ps,
-        ...(mode >= 3 && data.free === true && rough === true
-          ? { rough: true }
-          : {}),
       };
     });
     return {
@@ -81,15 +78,6 @@ const Worksheet = (() => {
       mode,
       mirror,
       angles,
-      ...(mode >= 3 && [3, 5, 10, 15, 30, 60, 120].includes(data.seconds)
-        ? { seconds: data.seconds }
-        : {}),
-      ...(mode >= 3 && data.free === true
-        ? {
-            free: true,
-            draftAlpha: int(data.draftAlpha, 0, 100) ? data.draftAlpha : 35,
-          }
-        : {}),
       lines: clean,
       cell,
     };
@@ -105,9 +93,6 @@ const Worksheet = (() => {
 })();
 function editableSheet() {
   return Worksheet.encode({
-    free: course?.free,
-    draftAlpha: course?.draftAlpha,
-    seconds: course?.seconds,
     lesson,
     n,
     camera,
@@ -139,7 +124,10 @@ function loadSheet(data, scores) {
     popup("热身进行中", "请先退出热身，再打开练习。");
     return;
   }
-  if (data.mode >= 3) return startPractice([{ ...data, scores }]);
+  if (data.mode >= 3) {
+    data = { ...data, mode: 2 };
+    scores = null;
+  }
   modal.close();
   replace(() => {
     ({ lesson, n, mode, camera, wire, mirror } = data);

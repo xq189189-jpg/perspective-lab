@@ -84,11 +84,11 @@ const dateLabel = (time) =>
     minute: "2-digit",
     hour12: false,
   });
-const modes = ["跟画", "剪影", "白纸", ...practices.map((p) => p[0])];
+const modes = ["跟画", "剪影", "白纸"];
 function recordTitle(r) {
   return (
     names[r.lesson] +
-    (r.n ? " · " + r.n + "×" + r.n + " · " + modes[r.mode] : "")
+    (r.n ? " · " + r.n + "×" + r.n + " · " + (modes[r.mode] || "历史练习") : "")
   );
 }
 function openLesson(r) {
@@ -96,7 +96,7 @@ function openLesson(r) {
     popup("热身进行中", "请先退出热身后再打开历史练习。");
     return;
   }
-  if (r.mode >= 3) return startPractice([r]);
+  if (r.mode >= 3) r = { ...r, mode: 2 };
   modal.close();
   replace(() => {
     warm = null;
@@ -366,7 +366,7 @@ async function archive() {
       }
       if (r.angles) {
         const retry = document.createElement("button");
-        retry.textContent = "原角度再练";
+        retry.textContent = r.mode >= 3 ? "在白纸上重画" : "原角度再练";
         if (!r.sheet) retry.className = "primary";
         retry.onclick = () => openLesson(r);
         actions.append(retry);

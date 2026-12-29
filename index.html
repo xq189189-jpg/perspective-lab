@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#17273c" />
     <title>形准 · 透视练习室</title>
-    <link rel="stylesheet" href="style.css?v=3.1" />
+    <link rel="stylesheet" href="style.css?v=4.1" />
   </head>
   <body>
     <header>
@@ -18,11 +18,10 @@
             d="M18 1 34 10 18 19 2 10Z M2 13 16.5 21V36L2 27Z M34 13 19.5 21V36L34 27Z"
           /></svg
         >形准</strong
-      ><span class="wide">透视练习室</span><small class="wide">4.0</small>
+      ><span class="wide">透视练习室</span><small class="wide">4.1</small>
       <div class="grow"></div>
       <a href="pose.html" style="color:#87efdb;text-decoration:none;font-weight:650;padding:8px">模型速写 ↗</a>
-      <button id="train">专项训练</button
-      ><button id="warm">@timer 今日热身</button
+      <button id="warm">@timer 今日热身</button
       ><button id="archive">@history 练习档案</button
       ><button id="export" title="导出整张作业">@download 导出</button
       ><button id="files" title="保存与导入" aria-label="保存与导入">
@@ -68,30 +67,6 @@
       <div class="grow"></div>
       <button id="pause">暂停</button><button id="leave">退出</button>
     </div>
-    <section id="trainBar" hidden>
-      <div class="row">
-        <b id="kindName"></b><span id="track"></span>
-        <div class="grow"></div>
-        <div id="studioTools" hidden>
-          <button id="prevPage" title="上一张 ←">上一张</button
-          ><label id="opacityControl"
-            >参考浓度<input
-              type="range"
-              id="ghostAlpha"
-              min="10"
-              max="90"
-              value="40"
-              step="5" /></label
-          ><button id="sketchFile" title="保存可继续绘制的 JSON 文件">
-            保存笔迹</button
-          ><button id="sketchPNG">导出图片</button>
-        </div>
-        <time id="timer"></time><button id="penOnly">仅用笔</button
-        ><button id="pausePractice">暂停</button
-        ><button id="stopPractice">退出</button>
-      </div>
-      <div id="prompt"></div>
-    </section>
     <main>
       <aside>
         <div class="bar">
@@ -122,8 +97,7 @@
       </aside>
       <article>
         <div class="bar" id="drawing">
-          <button id="gridPractice" hidden>网格</button
-          ><button id="breakdown" hidden>@scan-line 分项批改</button>
+          <button id="breakdown" hidden>@scan-line 分项批改</button>
           <button id="pen" title="画笔 B">@pencil</button>
           <div id="sizes" class="row">
             <button title="细"><i></i></button
@@ -155,21 +129,6 @@
           ><em></em><button id="undo" title="撤销">@undo-2</button
           ><button id="redo" title="重做">@redo-2</button>
           <div class="grow"></div>
-          <div id="layers" hidden>
-            <div id="inkLayer" class="group">
-              <button title="草稿层">草稿</button
-              ><button title="线稿层">线稿</button>
-            </div>
-            <label
-              >草稿浓度<input
-                id="draftAlpha"
-                type="range"
-                min="0"
-                max="100"
-                step="5"
-                value="35"
-            /></label>
-          </div>
           <span id="progress"></span
           ><button id="zoom" title="放大当前格">@maximize-2 单格</button>
         </div>
@@ -196,15 +155,13 @@
       <div id="content"></div>
     </dialog>
     <script src="icons.js?v=2"></script>
-    <script src="forms.js?v=3.1"></script>
-    <script src="geometry.js?v=3.1"></script>
-    <script src="views.js?v=3.1"></script>
-    <script src="training.js?v=3.1"></script>
-    <script src="studio.js?v=3.1"></script>
-    <script src="challenges.js?v=3.1"></script>
-    <script src="library.js?v=3.1"></script>
-    <script src="brush.js?v=3.1"></script>
-    <script src="worksheet.js?v=3.1"></script>
-    <script src="app.js?v=3.1"></script>
+    <script src="forms.js?v=4.1"></script>
+    <script src="geometry.js?v=4.1"></script>
+    <script src="views.js?v=4.1"></script>
+    <script src="training.js?v=4.1"></script>
+    <script src="library.js?v=4.1"></script>
+    <script src="brush.js?v=4.1"></script>
+    <script src="worksheet.js?v=4.1"></script>
+    <script src="app.js?v=4.1"></script>
   </body>
 </html>

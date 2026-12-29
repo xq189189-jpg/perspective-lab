@@ -352,24 +352,6 @@ function drawObject(c, s, d, type, stage = 2) {
   }
 }
 function reference() {
-  if (course) {
-    if ([6, 7, 10, 12].includes(mode)) {
-      const [c, w, h] = init(model),
-        d = min(w, h);
-      c.translate(w / 2, h / 2);
-      c.scale(d, d);
-      drawGrid(c, d);
-      if (mode === 12) paintArrangement(c, d, course.task.objects);
-      else if (mode === 6 || mode === 10) drawObject(c, scenes[0], d, "ref");
-      else
-        path(
-          c,
-          course.task.target.map((e) => e[0]),
-          "#375277",
-        );
-    }
-    return;
-  }
   const [c, w, h] = init(model),
     d = min(w, h) * 0.96;
   c.save();
@@ -439,7 +421,7 @@ function paint(c, w, h, output = false, onlyCell = null) {
     c.setLineDash(selected ? [] : [5, 4]);
     c.stroke();
     c.clip();
-    let label = num(course?.index ?? i),
+    let label = num(i),
       r = result?.[i];
     c.fillStyle = selected ? "#3262cc" : "#8fa3bb";
     c.font = "600 " + min(15, max(10, d * 0.06)) + "px monospace";
@@ -458,18 +440,13 @@ function paint(c, w, h, output = false, onlyCell = null) {
       );
     }
     c.scale(mirror ? -d : d, d);
-    if (course) drawPrompt(c, d, output);
-    else if ((!r || (!r.drawn && !hidden)) && mode !== 2)
+    if ((!r || (!r.drawn && !hidden)) && mode !== 2)
       drawObject(c, scenes[i], d, mode === 0 ? "trace" : "sil");
     if (lesson === 7 && r?.drawn && !hidden)
       drawObject(c, scenes[i], d, "review");
-    if (course?.free) drawStudioInk(c, d, lines);
-    else for (let l of activeLines(i)) ink(c, l, d);
-    if ((r?.drawn || (course && r)) && !hidden) {
-      if (course) {
-        for (const [a, b] of course.task.target)
-          path(c, [a, b], "#0baf99", 1.8 / d);
-      } else if (lesson !== 7) drawObject(c, scenes[i], d, "review");
+    for (let l of activeLines(i)) ink(c, l, d);
+    if (r?.drawn && !hidden) {
+      if (lesson !== 7) drawObject(c, scenes[i], d, "review");
 
       for (let [pts, color] of [
         [r.miss, "#ef9134"],
@@ -492,7 +469,6 @@ function redraw() {
 }
 function render() {
   scenes = angles.map((a) => scene(a, lesson, wire));
-  if (course) course.task = makeTask(scenes[0], mode, angles[0], lesson);
   select("lessons", group());
   select("steps", step);
   select("grids", n - 1);
@@ -539,19 +515,12 @@ function render() {
   $("next").innerHTML =
     (warm?.step === 2 ? "完成热身" : warm ? "下一步" : "下一张") +
     icons["arrow-right"];
-  $("session").hidden = !warm || !!course;
-  $("train").hidden = !!warm;
+  $("session").hidden = !warm;
   if (warm)
     $("roundName").textContent = warm.step + 1 + "/3 · " + names[lesson];
   $("warm").innerHTML =
     icons.timer + (warm ? "退出 " + (warm.step + 1) + "/3" : "今日热身");
-  $("layers").hidden = !course?.free;
-  $("clear").innerHTML =
-    icons["trash-2"] +
-    (course?.free ? (course.rough ? " 清草稿" : " 清线稿") : " 清当前格");
-  $("clear").disabled = !activeLines(cell).some(
-    (l) => !course?.free || !!l.rough === course.rough,
-  );
+  $("clear").disabled = !activeLines(cell).length;
   $("reroll").disabled = !!result || !!activeLines(cell).length;
   $("reroll").title = $("reroll").disabled
     ? "修改并清空本格后可随机换角度"
@@ -571,7 +540,6 @@ function render() {
   queueDraft();
 }
 function statusText() {
-  if (course) return practiceUI();
   let sec = warm
     ? Math.floor(((warm.paused || Date.now()) - warm.start) / 1000)
     : 0;
@@ -629,9 +597,7 @@ $("redo").onclick = () => move(future, past);
 $("clear").onclick = () => {
   if (activeLines(cell).length) {
     save();
-    lines = lines.filter(
-      (l) => l.i !== cell || (course?.free && !!l.rough !== course.rough),
-    );
+    lines = lines.filter((l) => l.i !== cell);
     render();
   }
 };
@@ -746,7 +712,7 @@ bind("lessons", (j) => {
   if (j !== group()) switchTo(groups[j][0]);
   else if (groups[j].length > 1) {
     popup(
-      "选择专项练习",
+      "选择练习项目",
       '<div class="row" id="choice">' +
         groups[j].map((i) => "<button>" + names[i] + "</button>").join("") +
         "</div>",
@@ -877,7 +843,7 @@ document.addEventListener(
 for (let el of [paper, model]) {
   let ref = el === model;
   el.onpointerdown = (e) => {
-    if (gesture || (course && (ref || course.phase === "look"))) return;
+    if (gesture) return;
     if (e.pointerType === "pen" && drag?.origin.pointerType === "touch")
       cancelDrag();
     if (
@@ -926,19 +892,11 @@ for (let el of [paper, model]) {
       return;
     }
     if (drag.erasing) {
-      lines = Brush.erase(
-        lines,
-        i,
-        drag.lastRub || p,
-        p,
-        b.d,
-        course?.free ? course.rough : null,
-      );
+      lines = Brush.erase(lines, i, drag.lastRub || p, p, b.d);
       drag.lastRub = p;
     } else {
       if (drag.out || !drag.stroke) {
         drag.stroke = {
-          ...(course?.free && course.rough ? { rough: true } : {}),
           i,
           width: [0.0035, 0.0065, 0.011][size],
           ps: [],
@@ -1006,14 +964,13 @@ for (let el of [paper, model]) {
   };
 }
 function score({ edges }, i) {
-  if (course) edges = course.task.target;
   const strokes = activeLines(i),
     segments = strokes.flatMap((l) =>
       l.ps.slice(1).map((p, j) => [l.ps[j], p]),
     );
   const target = samplePath(lesson === 7 ? edges.slice(-1) : edges),
     ink = samplePath(segments),
-    tol = course && mode === 5 ? 0.016 : 0.022;
+    tol = 0.022;
   const off = ink.filter(
     (p) => !edges.some(([a, b]) => distance(p, a, b) < tol),
   );
@@ -1023,16 +980,6 @@ function score({ edges }, i) {
   const correct = ink.length ? 1 - off.length / ink.length : 0,
     coverage = 1 - miss.length / (target.length || 1);
   const grade = round((200 * correct * coverage) / (correct + coverage || 1));
-  if (course)
-    return {
-      parts: [],
-      drawn: ink.length > 0,
-      correct: round(correct * 100),
-      coverage: round(coverage * 100),
-      off,
-      miss,
-      ...scorePractice(strokes, ink, grade, coverage, correct),
-    };
   let issue,
     worst = 0,
     worstIndex = 0;
@@ -1233,13 +1180,7 @@ function report() {
     '</button><button id="overlay">' +
     (hidden ? "显示" : "隐藏") +
     "批改</button>";
-  if (course) {
-    $("report").querySelector("b").textContent = r.score + " 分" + change;
-    $("report").querySelector("div").textContent =
-      "贴线 " + r.correct + "%　覆盖 " + r.coverage + "%";
-  }
   $("retryCell").onclick = () => {
-    if (course) return retryPractice();
     previousScores = result.map((x) => (x.drawn ? x.score : null));
     save();
     lines = lines.filter((l) => l.i !== cell);
@@ -1265,7 +1206,6 @@ function picture(width = 2200) {
   ctx.font = "600 " + width * 0.029 + "px system-ui";
   ctx.fillText(
     "形准   /   " +
-      (course ? modes[mode] + " · " : "") +
       names[lesson] +
       "      " +
       n +
@@ -1313,13 +1253,6 @@ $("transparent").onclick = () => {
 };
 $("grade").onclick = () => {
   if (drag) return;
-  if (course && course.phase === "look") return finishLooking();
-  if (course?.free) {
-    course.ghost = !course.ghost;
-    render();
-    return;
-  }
-  if (course && result) return retryPractice();
   if (result) {
     previousScores = result.map((x) => (x.drawn ? x.score : null));
     result = null;
@@ -1337,7 +1270,6 @@ $("grade").onclick = () => {
     .map((r, i) => [i, r.score])
     .filter(([i]) => result[i].drawn);
   if (!drawn.length) {
-    if (course && mode === 6 && !course.clock) return render();
     result = null;
     return popup("笔迹过短", "请至少画一条线后再核对。");
   }
@@ -1346,7 +1278,6 @@ $("grade").onclick = () => {
   render();
   const record = {
     time: Date.now(),
-    seconds: course?.seconds,
     lesson,
     n,
     camera,
@@ -1461,7 +1392,6 @@ $("pause").onclick = () => {
   );
 };
 $("next").onclick = () => {
-  if (course) return nextPractice();
   if (!warm) return replace(() => fresh(true));
   if (!result) return popup("先核对本轮练习", "完成核对后再进入下一步。");
   warm.scores.push(avg("score"));
@@ -1479,7 +1409,7 @@ $("next").onclick = () => {
 $("help").onclick = () =>
   popup(
     "练习指南",
-    "<b>自由连画</b><p>进入专项训练，选练法，画纸设为自由连画。按 L 在草稿和线稿之间切换，G 显示网格，Enter 叠图对照，左右键翻页。保存笔迹会保留当前画纸的两层。退出前请逐张保存。</p><b>选格与示范</b><p>默认随机机位。换角度会刷新整张纸，点「换本格」只更换选中的空格。点格子选中，拖动参考模型旋转。落笔后锁定这一格。点击分步小图看结构，也可用单格模式放大。多项目课程可点标题切换。</p><b>核对与修正</b><p>青绿为参考、橙色为漏画、红色为偏离。点格子查看错因，继续修改后可再核对。画穿开启时，虚线也要画。均分只统计已画的格子，完成格数单独显示。结构练习可点「分项批改」检查各部件的覆盖率。使用「重练本格」可在原角度再试一次，核对后查看分数变化。</p><b>画笔和作品</b><p>点画笔栏的调节图标设置防抖、压感和橡皮半径。橡皮可局部擦除或按整笔删除。双指轻点撤销，三指轻点重做。导出旁的箭头可保存透明笔迹或可编辑的练习文件。新版档案可点「继续画」恢复笔迹。</p><b>快捷键</b><p>B 画笔　E 橡皮　R 换角度　M 镜像　C 清当前格　N 下一张　Enter 核对或修改　方向键切格　Ctrl+Z 撤销</p>档案只存在本浏览器，重要作品请导出。",
+    "<b>模型速写</b><p>从顶部进入，按分类选参考。按 R 随机机位、P 随机动作，空格同时变化。</p><b>选格与示范</b><p>默认随机机位。换角度会刷新整张纸，点「换本格」只更换选中的空格。点格子选中，拖动参考模型旋转。落笔后锁定这一格。点击分步小图看结构，也可用单格模式放大。多项目课程可点标题切换。</p><b>核对与修正</b><p>青绿为参考、橙色为漏画、红色为偏离。点格子查看错因，继续修改后可再核对。画穿开启时，虚线也要画。均分只统计已画的格子，完成格数单独显示。结构练习可点「分项批改」检查各部件的覆盖率。使用「重练本格」可在原角度再试一次，核对后查看分数变化。</p><b>画笔和作品</b><p>点画笔栏的调节图标设置防抖、压感和橡皮半径。橡皮可局部擦除或按整笔删除。双指轻点撤销，三指轻点重做。导出旁的箭头可保存透明笔迹或可编辑的练习文件。新版档案可点「继续画」恢复笔迹。</p><b>快捷键</b><p>B 画笔　E 橡皮　R 换角度　M 镜像　C 清当前格　N 下一张　Enter 核对或修改　方向键切格　Ctrl+Z 撤销</p>档案只存在本浏览器，重要作品请导出。",
   );
 window.onkeydown = (e) => {
   if (e.key === "Escape" && drag) {
@@ -1508,21 +1438,6 @@ window.onkeydown = (e) => {
           ArrowRight: "forward",
           Enter: "grade",
         }[key];
-  if (course?.free) {
-    if (id === "prev") id = "prevPage";
-    if (id === "forward") id = "next";
-    if (key === "g") id = "gridPractice";
-    if (key === "l") {
-      e.preventDefault();
-      $("inkLayer").children[course.rough ? 1 : 0].click();
-      return;
-    }
-  }
-  if (
-    course &&
-    (id === "shuffle" || id === "mirror" || id === "prev" || id === "forward")
-  )
-    return;
   if (id) {
     e.preventDefault();
     $(id).click();
@@ -1578,6 +1493,7 @@ function resume() {
   )
     return fresh();
   ({ lesson, n, mode, wire, mirror, camera } = data);
+  if (mode >= 3) mode = 2;
   $("camera").selectedIndex = camera;
   fresh();
   ({ angles, lines, cell } = data);
@@ -1585,9 +1501,7 @@ function resume() {
   previousScores = data.previousScores || null;
   render();
 }
-setupPractice();
 resume();
-if (location.hash === "#practice") openPractice();
 new ResizeObserver(() => {
   reference();
   redraw();

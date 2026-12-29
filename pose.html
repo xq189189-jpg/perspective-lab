@@ -1,10 +1,11 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>模型速写 · 形准</title>
-<link rel="stylesheet" href="style.css?v=3.1"><link rel="stylesheet" href="pose.css">
+<link rel="stylesheet" href="style.css?v=4.1"><link rel="stylesheet" href="pose.css?v=4.1">
 <header><a id="home" href="./">‹　形准</a><span>模型速写</span><small id="total"></small><button id="importLocal" title="选择本机的 P1、P2、P3 或 S3.glb，不会上传">加载本地模型</button><input id="localFiles" hidden type="file" multiple accept=".glb"><div class="grow"></div>
-<button id="mix">全部随机　空格</button><button id="pose">换姿势　P</button><button id="angle">换角度　R</button></header>
+<button id="mix">动作＋角度　空格</button><button id="pose">随机动作　P</button><button id="angle">随机角度　R</button></header>
+<div id="modelbar"><div id="categories" role="group" aria-label="速写分类"></div><div class="grow"></div><button id="drawModel">类内随机换模　N</button></div>
 <section class="tools">
 <select id="pick" aria-label="参考模型"></select>
-<label id="twisting" hidden>胸腔扭转<input type="range" id="twist3" min="-50" max="50"></label><select id="action" aria-label="姿势类型"><option>随机动作</option><option>重心偏移</option><option>迈步奔跑</option><option>伸展举手</option><option>转身出拳</option><option>屈膝下蹲</option><option>原始姿态</option></select>
+<label id="twisting" hidden>胸腔扭转<input type="range" id="twist3" min="-50" max="50"></label><select id="action" aria-label="姿势类型"><option>随机动作</option><option>重心偏移</option><option>迈步奔跑</option><option>伸展举手</option><option>转身出拳</option><option>屈膝下蹲</option><option>原始姿态</option><option>侧身舒展</option><option>弓步前探</option><option>展臂平衡</option><option>高抬膝</option></select>
 <select id="view" aria-label="机位"><option>环绕随机</option><option>平视转面</option><option>高位俯视</option><option>低位仰视</option><option>极端透视</option><option>正侧背面</option></select>
 <select id="crop" aria-label="构图"><option>完整构图</option><option>头肩颈</option><option>躯干扭转</option><option>左手</option><option>右手</option></select>
 <label>透视 <input id="fov" type="range" min="12" max="95" value="38"></label>
@@ -24,4 +25,4 @@
 <div class="notes"><label>跟画浓度<input id="alpha" type="range" min="0" max="90" value="0"><output id="percent">0%</output></label><div class="grow"></div><button id="compare">按住核对</button><button id="saveInk" class="primary">导出画稿</button></div>
 </section></div>
 <footer><a id="source" target="_blank" rel="noopener"></a><a id="license" target="_blank" rel="noopener"></a><span>经 Blender 整理 · 网页动态摆姿</span><div class="grow"></div><span id="status3"></span><button id="again">上个参考</button></footer>
-<script src="vendor/three.min.js"></script><script src="credits.js"></script><script src="brush.js"></script><script src="pose.js"></script></html>
+<script src="vendor/three.min.js"></script><script src="credits.js"></script><script src="brush.js"></script><script src="pose.js?v=4.1"></script></html>

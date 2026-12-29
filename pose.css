@@ -143,3 +143,31 @@ footer a {
 [hidden] {
   display: none !important;
 }
+
+#modelbar,
+#categories {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#modelbar {
+  background: white;
+  padding: 6px 1.5vw 0;
+}
+#categories button {
+  padding: 7px 14px;
+  font-size: 14px;
+  white-space: pre;
+}
+#categories [aria-pressed="true"] {
+  background: #e1f5f0;
+  color: #086457;
+  font-weight: 700;
+}
+#drawModel {
+  color: #2455c9;
+  background: #eef4ff;
+}
+#categories button:focus:not(:focus-visible) {
+  outline: none;
+}

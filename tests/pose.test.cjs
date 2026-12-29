@@ -8,7 +8,7 @@ const { credits, localModels } = vm.runInNewContext(
   fs.readFileSync(path.join(root, "credits.js"), "utf8") +
     ";({credits,localModels})",
 );
-test("All published models have attribution and private files stay local", () => {
+test("Public models have attribution and personal assets are separate", () => {
   assert.deepEqual(
     fs.readdirSync(path.join(root, "models")).sort(),
     Object.keys(credits)
@@ -18,6 +18,9 @@ test("All published models have attribution and private files stay local", () =>
   assert.equal(Object.keys(credits).length, 12);
   for (const k of ["S3", "P1", "P2", "P3"]) {
     assert.ok(!credits[k]);
+    const file = path.join(root, "personal", k + ".bin");
+    assert.ok(fs.statSync(file).size > 28);
+    assert.notEqual(fs.readFileSync(file).toString("ascii", 0, 4), "glTF");
     assert.match(localModels[k][3], /^[a-f0-9]{64}$/);
   }
 });
