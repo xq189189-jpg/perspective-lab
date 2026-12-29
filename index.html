@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#17273c" />
     <title>形准 · 透视练习室</title>
-    <link rel="stylesheet" href="style.css?v=5.0" />
+    <link rel="stylesheet" href="style.css?v=5.0.1" />
   </head>
   <body>
     <header>
@@ -19,9 +19,27 @@
           /></svg
         >形准</strong
       ><span class="wide">透视练习室</span><small class="wide">5.0</small>
+      <div class="sketch-links" role="navigation" aria-label="速写练习">
+        <a href="pose.html?photos">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="3" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <path d="m3 17 5-5 4 4 5-6 4 4" />
+          </svg>图片速写
+        </a>
+        <a href="pose.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m12 2 9 5v10l-9 5-9-5V7Zm-9 5 9 5 9-5m-9 5v10" />
+          </svg>模型速写
+        </a>
+        <a href="pose.html?wall">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="3" />
+            <path d="M3 12h18M12 3v18" />
+          </svg>速写墙
+        </a>
+      </div>
       <div class="grow"></div>
-      <a href="pose.html?wall" style="color:#fff;text-decoration:none;padding:8px">速写墙</a>
-      <a href="pose.html" style="color:#87efdb;text-decoration:none;font-weight:650;padding:8px">模型速写 ↗</a>
       <button id="warm">@timer 今日热身</button
       ><button id="archive">@history 练习档案</button
       ><button id="export" title="导出整张作业">@download 导出</button

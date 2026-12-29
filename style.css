@@ -68,6 +68,38 @@ header small {
   color: #a7d9e1;
   background: #30425a;
 }
+.sketch-links {
+  display: flex;
+  margin-left: clamp(4px, 1.5vw, 28px);
+  padding: 2px;
+  gap: 2px;
+  border-radius: 9px;
+  background: #263d55;
+}
+.sketch-links a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  color: #edf6ff;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: 7px;
+}
+.sketch-links svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: #87efdb;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.sketch-links a:hover,
+.sketch-links a:focus-visible {
+  background: #385570;
+  color: white;
+}
 .grow {
   flex: 1;
 }

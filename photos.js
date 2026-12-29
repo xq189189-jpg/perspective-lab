@@ -267,7 +267,7 @@ function createPhotoGallery({ $, ghost, changePaper, personal }) {
   };
   async function start() {
     if (!personal.available()) {
-      message("请从本机的个人入口打开图片速写");
+      message("请在本机打开「形准-图片速写.html」，用当前浏览器解锁图库。");
       $("tips").textContent = "当前浏览器尚未解锁个人图库";
       return;
     }
