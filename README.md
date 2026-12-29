@@ -62,3 +62,13 @@
 练习档案使用浏览器 IndexedDB，保留最近 150 次核对的图片、分数、题目参数和可编辑笔迹。首次创建数据库时导入同一浏览器中原有的本地档案，保留旧版 localStorage 数据。旧记录缺少视角参数，不能复原题目。未核对草稿存于 localStorage。热力图依据保留记录生成，清除站点数据会删除档案和草稿，重要作业请另存。
 
 图标来自 Lucide，许可见 Lucide-LICENSE.txt。
+
+## 4.0 模型速写
+
+从首页的「模型速写」进入 [pose.html](pose.html)。用 P 换姿势、R 换角度、空格同时随机。拖动旋转，按住 Shift 拖动倾斜，右键平移，滚轮缩放。选择 F2 可调胸腔相对骨盆的扭转。画稿导出仅保存右侧笔迹，离开前请先导出。
+
+公开模型采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。每个模型的作者、原名及原始 Sketchfab 链接见 [credits.js](credits.js) 和练习页底栏。使用 Blender 4.5 选取可见网格、整理材质、拆分部分体块或精简网格，转换为 GLB。页面对骨架动态摆姿并调整光照。部分动作可能出现穿模，没有衣料和地面碰撞模拟。
+
+网页只托管 models 中的 12 个模型。「加载本地模型」仅识别配套的 P1、P2、P3 和 S3 文件，使用浏览器在本地校验和解析，刷新后需重新选择。源文件及许可仍归相应创作者。
+
+渲染器使用 [Three.js r175](https://github.com/mrdoob/three.js/tree/r175) 与 GLTFLoader，遵循 [MIT 许可](vendor/Three-LICENSE.txt)。静态页面无需安装运行时依赖。

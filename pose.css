@@ -1,0 +1,145 @@
+body {
+  min-width: 1060px;
+  min-height: 620px;
+}
+#home {
+  color: #86e6d5;
+  text-decoration: none;
+  font-size: 20px;
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+#mix {
+  background: #72e3cb;
+  color: #142d3d;
+  font-weight: 700;
+}
+.tools {
+  height: 54px;
+  gap: 10px;
+}
+.tools select {
+  border: 1px solid #dce3ef;
+}
+#pick {
+  font-weight: 650;
+  color: #2454bd;
+}
+#desk {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 0;
+  flex: 1;
+  gap: 14px;
+  padding: 14px;
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 13px;
+  background: white;
+  box-shadow: 0 2px 8px #1934510c;
+  border: 1px solid #dbe3ef;
+}
+.sheet .bar,
+.notes {
+  display: flex;
+  align-items: center;
+  padding: 7px 14px;
+  height: 50px;
+  gap: 8px;
+}
+.area {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  border-block: 1px solid #e2e8f0;
+  overflow: hidden;
+}
+.area canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#stage3 {
+  background: radial-gradient(ellipse at 48% 40%, #fafbfe, #dce5ef);
+}
+#ref {
+  cursor: grab;
+}
+#ref:active {
+  cursor: grabbing;
+}
+#draw {
+  cursor: crosshair;
+}
+#angles,
+#loading {
+  position: absolute;
+  pointer-events: none;
+  background: #ffffffcc;
+  color: #435975;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  bottom: 10px;
+  left: 12px;
+}
+#loading {
+  top: 48%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  bottom: auto;
+  font-size: 14px;
+}
+label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #536986;
+  font-size: 13px;
+  white-space: nowrap;
+}
+input[type="range"] {
+  width: 88px;
+  accent-color: #3563d3;
+}
+.notes,
+footer {
+  font-size: 13px;
+  color: #607493;
+}
+footer {
+  height: 43px;
+  gap: 12px;
+}
+footer a {
+  color: #3958a0;
+  max-width: 32vw;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#ghost {
+  pointer-events: none;
+  opacity: 0;
+}
+#again {
+  color: #285dc7;
+}
+#draw,
+#ref {
+  max-height: none;
+}
+#status3 {
+  font-size: 12px;
+}
+#joints {
+  pointer-events: none;
+}
+[hidden] {
+  display: none !important;
+}
