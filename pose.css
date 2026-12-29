@@ -232,3 +232,237 @@ footer a {
 #previews[aria-busy="true"] {
   opacity: 0.55;
 }
+#wallOpen,
+#referenceOnly {
+  border: 1px solid #52657d;
+}
+#structure.active,
+#guide.active {
+  background: #d9f3ef;
+  color: #10635b;
+}
+.sheet .bar {
+  position: relative;
+}
+#guideMenu {
+  position: absolute;
+  right: 12px;
+  top: 44px;
+  z-index: 5;
+  width: 222px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  background: white;
+  border: 1px solid #dce6f1;
+  border-radius: 12px;
+  box-shadow: 0 14px 45px #0c27432e;
+}
+#guideMenu input {
+  accent-color: #16796b;
+}
+#lens {
+  width: 33px;
+  font-variant-numeric: tabular-nums;
+}
+#ref,
+#joints,
+#photoRef {
+  user-select: none;
+}
+.anatomyRoom :is(#modelbar, #pick, #crop, #wallOpen, #drawModel, #switchRoom),
+.inside :is(#home, #roomName, #total) {
+  display: none;
+}
+.anatomyRoom.inside {
+  min-height: 490px;
+}
+.inside header {
+  height: 43px;
+  background: #f7f9fd;
+}
+.inside header button {
+  color: #22354d;
+  border-color: #cfdbea;
+}
+.anatomyRoom #guideMenu label:nth-of-type(n + 3):nth-of-type(-n + 4) {
+  display: none;
+}
+.focusView #desk {
+  display: block;
+  padding: 0;
+}
+.focusView .sheet:first-child {
+  height: 100%;
+  border-radius: 0;
+  border: none;
+}
+.focusView .sheet:nth-child(2),
+.focusView footer,
+.focusView #modelbar,
+.focusView .tools,
+.focusView .notes,
+.focusView #angles {
+  display: none !important;
+}
+.focusView #referenceOnly {
+  background: #72e3cb;
+  color: #132637;
+}
+.focusView #stage3 {
+  background: radial-gradient(ellipse, #fbfdff, #d3dfec);
+}
+.focusView .sheet:first-child > .bar {
+  height: 40px;
+}
+@media (max-width: 1200px) {
+  #categories button {
+    padding: 7px 9px;
+  }
+  header button {
+    padding: 7px 6px;
+  }
+  .sheet .bar {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .sheet .bar button {
+    padding: 6px 7px;
+  }
+}
+#wall {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: #eff3f8;
+}
+.wallTop,
+.wallBottom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  background: white;
+  flex-shrink: 0;
+}
+.wallTop b {
+  font-size: 19px;
+  letter-spacing: 1px;
+  margin-right: 8px;
+}
+.wallTop select {
+  border-color: #dce3ed;
+}
+.wallBottom {
+  font-size: 13px;
+  color: #50647f;
+  min-height: 39px;
+}
+#wallCells {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--dim), 1fr);
+  grid-template-rows: repeat(var(--dim), minmax(0, 1fr));
+  gap: 9px;
+  padding: 12px 18px;
+}
+.wallCell {
+  border-radius: 10px;
+  border: 2px solid white;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  background: #edf2f8;
+  box-shadow: 0 2px 7px #142e490d;
+}
+.wallCell.locked {
+  border-color: #169a86;
+}
+.wallCell.pending {
+  opacity: 0.48;
+}
+.wallArt {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: zoom-in;
+  padding: 0;
+  border: 0;
+}
+.wallArt canvas,
+#largeArt canvas {
+  object-fit: contain;
+  height: 100%;
+  width: 100%;
+  display: block;
+}
+.tileInfo {
+  position: absolute;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  inset: auto 6px 5px;
+  pointer-events: none;
+}
+.tileInfo span,
+.tileInfo button {
+  background: #ffffffed;
+  border: 1px solid #dce5f2;
+  color: #38506a;
+  font-size: 12px;
+  padding: 4px 7px;
+  border-radius: 6px;
+}
+.tileInfo span {
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tileInfo button {
+  pointer-events: auto;
+}
+.tileInfo button:hover,
+.tileInfo .lock[aria-pressed="true"] {
+  background: #156f67;
+  color: white;
+}
+#largeCell {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  z-index: 4;
+  background: #1a293b;
+}
+#largeArt {
+  min-height: 0;
+  flex: 1;
+  cursor: zoom-out;
+}
+#largeCell .wallBottom {
+  justify-content: center;
+}
+#wall #wallRoll {
+  background: #16786d;
+  color: white;
+}
+#wall #wallRoll:disabled {
+  opacity: 0.55;
+}
+
+.inside header b {
+  color: #385574;
+  margin-left: 3px;
+}
+.inside header button:hover {
+  background: #e6eef8;
+}
+.inside header .grow {
+  flex: 1;
+}

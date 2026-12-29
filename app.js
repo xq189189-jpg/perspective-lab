@@ -258,7 +258,11 @@ function fresh(random = false) {
         "</button>",
     )
     .join("");
-  bind("topics", (i) => switchTo(options[i]));
+  $("anatomyTab").hidden = group() !== 6 || !!warm;
+  bind("topics", (i) => {
+    showAnatomy(false);
+    switchTo(options[i]);
+  });
   select("topics", options.indexOf(lesson));
   $("twistControl").hidden = lesson !== 12;
   $("steps").innerHTML = guides[lesson]
@@ -708,7 +712,21 @@ function switchTo(i) {
     fresh();
   });
 }
+function showAnatomy(on) {
+  const frame = $("anatomyFrame");
+  if (on && !frame.hasAttribute("src")) frame.src = "pose.html?anatomy";
+  frame.hidden = !on;
+  document.body.classList.toggle("anatomy", on);
+  $("anatomyTab").classList.toggle("active", on);
+  select("topics", on ? -1 : groups[group()].indexOf(lesson));
+  if (on) frame.focus();
+}
+$("anatomyTab").onclick = () => showAnatomy(true);
 bind("lessons", (j) => {
+  if (!$("anatomyFrame").hidden) {
+    showAnatomy(false);
+    if (j === 6) return;
+  }
   if (j !== group()) switchTo(groups[j][0]);
   else if (groups[j].length > 1) {
     popup(
@@ -1412,6 +1430,7 @@ $("help").onclick = () =>
     "<b>模型速写</b><p>从顶部进入，按分类选参考。按 R 随机机位、P 随机动作，空格同时变化。</p><b>选格与示范</b><p>默认随机机位。换角度会刷新整张纸，点「换本格」只更换选中的空格。点格子选中，拖动参考模型旋转。落笔后锁定这一格。点击分步小图看结构，也可用单格模式放大。多项目课程可点标题切换。</p><b>核对与修正</b><p>青绿为参考、橙色为漏画、红色为偏离。点格子查看错因，继续修改后可再核对。画穿开启时，虚线也要画。均分只统计已画的格子，完成格数单独显示。结构练习可点「分项批改」检查各部件的覆盖率。使用「重练本格」可在原角度再试一次，核对后查看分数变化。</p><b>画笔和作品</b><p>点画笔栏的调节图标设置防抖、压感和橡皮半径。橡皮可局部擦除或按整笔删除。双指轻点撤销，三指轻点重做。导出旁的箭头可保存透明笔迹或可编辑的练习文件。新版档案可点「继续画」恢复笔迹。</p><b>快捷键</b><p>B 画笔　E 橡皮　R 换角度　M 镜像　C 清当前格　N 下一张　Enter 核对或修改　方向键切格　Ctrl+Z 撤销</p>档案只存在本浏览器，重要作品请导出。",
   );
 window.onkeydown = (e) => {
+  if (!$("anatomyFrame").hidden) return;
   if (e.key === "Escape" && drag) {
     cancelDrag();
     return;

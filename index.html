@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#17273c" />
     <title>形准 · 透视练习室</title>
-    <link rel="stylesheet" href="style.css?v=4.1" />
+    <link rel="stylesheet" href="style.css?v=5.0" />
   </head>
   <body>
     <header>
@@ -18,8 +18,9 @@
             d="M18 1 34 10 18 19 2 10Z M2 13 16.5 21V36L2 27Z M34 13 19.5 21V36L34 27Z"
           /></svg
         >形准</strong
-      ><span class="wide">透视练习室</span><small class="wide">4.2</small>
+      ><span class="wide">透视练习室</span><small class="wide">5.0</small>
       <div class="grow"></div>
+      <a href="pose.html?wall" style="color:#fff;text-decoration:none;padding:8px">速写墙</a>
       <a href="pose.html" style="color:#87efdb;text-decoration:none;font-weight:650;padding:8px">模型速写 ↗</a>
       <button id="warm">@timer 今日热身</button
       ><button id="archive">@history 练习档案</button
@@ -30,7 +31,7 @@
     </header>
     <nav id="lessons"></nav>
     <div id="subbar" hidden>
-      <div id="topics"></div>
+      <div id="topics"></div><button id="anatomyTab" hidden>F2 胸腔与骨盆</button>
       <label id="twistControl" hidden
         >反扭角度<input
           type="range"
@@ -41,7 +42,8 @@
           step="1" /><output for="twist" id="twistValue"></output
       ></label>
     </div>
-    <section class="tools">
+    <iframe hidden title="F2 胸腔与骨盆" id="anatomyFrame"></iframe>
+<section class="tools">
       <div class="group" id="grids">
         <button>1×1</button><button>2×2</button><button>3×3</button
         ><button>4×4</button>
@@ -155,13 +157,13 @@
       <div id="content"></div>
     </dialog>
     <script src="icons.js?v=2"></script>
-    <script src="forms.js?v=4.1"></script>
-    <script src="geometry.js?v=4.1"></script>
-    <script src="views.js?v=4.1"></script>
-    <script src="training.js?v=4.1"></script>
-    <script src="library.js?v=4.1"></script>
-    <script src="brush.js?v=4.1"></script>
-    <script src="worksheet.js?v=4.1"></script>
-    <script src="app.js?v=4.1"></script>
+    <script src="forms.js?v=5.0"></script>
+    <script src="geometry.js?v=5.0"></script>
+    <script src="views.js?v=5.0"></script>
+    <script src="training.js?v=5.0"></script>
+    <script src="library.js?v=5.0"></script>
+    <script src="brush.js?v=5.0"></script>
+    <script src="worksheet.js?v=5.0"></script>
+    <script src="app.js?v=5.0"></script>
   </body>
 </html>

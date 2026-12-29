@@ -84,8 +84,8 @@ function createPhotoGallery({ $, ghost, changePaper, personal }) {
     if (!drawFrame) drawFrame = requestAnimationFrame(render);
   }
   function resize() {
-    canvas.width = ghost.width;
-    canvas.height = ghost.height;
+    canvas.width = canvas.clientWidth * Math.min(devicePixelRatio, 2);
+    canvas.height = canvas.clientHeight * Math.min(devicePixelRatio, 2);
     schedule();
   }
   function fit() {

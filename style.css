@@ -1378,3 +1378,20 @@ header #export:hover {
     height: 2px;
   }
 }
+
+#anatomyFrame {
+  width: 100%;
+  border: 0;
+  flex: 1;
+  min-height: 0;
+}
+#anatomyTab {
+  font-size: 13px;
+  padding: 5px 12px;
+}
+#anatomyTab[hidden],
+body.anatomy > :is(.tools, main, footer),
+body.anatomy #twistControl,
+body.anatomy > header button {
+  display: none !important;
+}

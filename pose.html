@@ -1,14 +1,16 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>模型速写 · 形准</title>
-<link rel="stylesheet" href="style.css?v=4.1"><link rel="stylesheet" href="pose.css?v=4.2">
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><link rel="icon" href="data:,"><title>模型速写 · 形准</title>
+<link rel="stylesheet" href="style.css?v=4.1"><link rel="stylesheet" href="pose.css?v=5.0">
 <header><a id="home" href="./">‹　形准</a><span id="roomName">模型速写</span><small id="total"></small><a id="switchRoom" href="pose.html?photos" target="_blank" rel="noopener" hidden>我的练习 ↗</a><button id="importLocal" title="选择本机的 P1、P2、P3 或 S3.glb，不会上传">加载本地模型</button><input id="localFiles" hidden type="file" multiple accept=".glb"><div class="grow"></div>
+<button id="wallOpen">速写墙　W</button><button id="referenceOnly">纯参考　F</button>
 <button id="openGallery" hidden>浏览图库　G</button><button id="shufflePhoto" hidden>随机换图　空格</button><button id="mix">动作＋角度　空格</button><button id="pose">随机动作　P</button><button id="angle">随机角度　R</button></header>
 <div id="modelbar"><div id="categories" role="group" aria-label="速写分类"></div><div class="grow"></div><button id="drawModel">类内随机换模　N</button></div>
 <section class="tools">
 <select id="pick" aria-label="参考模型"></select>
-<label id="twisting" hidden>胸腔扭转<input type="range" id="twist3" min="-50" max="50"></label><select id="action" aria-label="姿势类型"><option>随机动作</option><option>重心偏移</option><option>迈步奔跑</option><option>伸展举手</option><option>转身出拳</option><option>屈膝下蹲</option><option>原始姿态</option><option>侧身舒展</option><option>弓步前探</option><option>展臂平衡</option><option>高抬膝</option></select>
-<select id="view" aria-label="机位"><option>环绕随机</option><option>平视转面</option><option>高位俯视</option><option>低位仰视</option><option>极端透视</option><option>正侧背面</option></select>
+<label id="twisting" hidden>扭转<input type="range" id="twist3" min="-50" max="50"></label><label id="bendControl" hidden>俯仰<input id="ribBend" type="range" min="-34" max="42" value="0"></label>
+<label id="leanControl" hidden>侧倾<input id="ribLean" type="range" min="-32" max="32" value="0"></label><select id="action" aria-label="姿势类型"><option>随机动作</option><option>重心偏移</option><option>迈步奔跑</option><option>伸展举手</option><option>转身出拳</option><option>屈膝下蹲</option><option>原始姿态</option><option>侧身舒展</option><option>弓步前探</option><option>展臂平衡</option><option>高抬膝</option></select>
+<select id="view" aria-label="机位"><option>环绕随机</option><option>平视转面</option><option>高位俯视</option><option>低位仰视</option><option>极限广角</option><option>正侧背面</option><option>手部前伸</option><option>脚部前踢</option><option>垂直俯拍</option><option>贴地仰拍</option></select>
 <select id="crop" aria-label="构图"><option>完整构图</option><option>头肩颈</option><option>躯干扭转</option><option>左手</option><option>右手</option></select>
-<label>透视 <input id="fov" type="range" min="12" max="95" value="38"></label>
+<label>透视 <input id="fov" type="range" min="12" max="116" value="38"><output id="lens"></output></label>
 <div class="grow"></div><button id="reset">正面复位</button><button id="flip">镜像</button>
 </section>
 <section class="tools" id="photoTools" hidden>
@@ -18,7 +20,8 @@
 <dialog id="gallery" aria-label="我的练习图库"><div class="bar"><b>我的练习</b><small id="pageLabel"></small><div class="grow"></div><button id="backPage">上一页</button><button id="morePage">下一页</button><button id="closeGallery">关闭 ×</button></div><div id="previews"></div></dialog>
 <div id="desk">
 <section class="sheet">
-<div class="bar"><b>观察</b><small id="bones"></small><div class="grow"></div><div class="group" id="styles"><button>原色</button><button>石膏</button><button>剪影</button></div><button id="guide">关节线</button><button id="light">换光源</button></div>
+<div class="bar"><b>观察</b><small id="bones"></small><div class="grow"></div><div class="group" id="styles"><button>原色</button><button>石膏</button><button>剪影</button></div><button id="guide">关节线</button><button id="structure" aria-expanded="false">结构线 ▾</button>
+<div id="guideMenu" hidden><b>结构辅助线</b><label><input type="checkbox" value="flow" checked>脊柱与肩胯</label><label><input type="checkbox" value="mass" checked>胸腔与骨盆盒</label><label><input type="checkbox" value="face">头部十字线</label><label><input type="checkbox" value="balance">重心参考线</label><label>浓度<input type="range" id="lineStrength" min="15" max="100" value="90"></label><button id="hideGuides">隐藏全部</button></div><button id="light">换光源</button></div>
 <div class="area" id="stage3"><canvas id="photoRef" hidden></canvas><canvas id="ref"></canvas><canvas id="joints"></canvas><span id="loading">正在准备模型…</span><output id="angles"></output></div>
 <div class="notes" id="tips">拖动旋转　滚轮缩放　右键平移　Shift 拖动倾斜</div>
 </section>
@@ -30,4 +33,4 @@
 <div class="notes"><label>跟画浓度<input id="alpha" type="range" min="0" max="90" value="0"><output id="percent">0%</output></label><div class="grow"></div><button id="compare">按住核对</button><button id="saveInk" class="primary">导出画稿</button></div>
 </section></div>
 <footer><a id="source" target="_blank" rel="noopener"></a><a id="license" target="_blank" rel="noopener"></a><span id="sourceNote">经 Blender 整理 · 网页动态摆姿</span><div class="grow"></div><span id="status3"></span><button id="again">上个参考</button></footer>
-<script src="vendor/three.min.js"></script><script src="credits.js"></script><script src="brush.js"></script><script src="photos.js?v=4.2"></script><script src="pose.js?v=4.2"></script></html>
+<script src="vendor/three.min.js"></script><script src="credits.js"></script><script src="brush.js"></script><script src="photos.js?v=5.0"></script><script src="study.js?v=5.0"></script><script src="wall.js?v=5.0"></script><script src="pose.js?v=5.0"></script></html>
