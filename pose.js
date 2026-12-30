@@ -712,6 +712,7 @@
       h = ref.clientHeight;
     figure.camera(cam, state, crop.selectedIndex, w, h);
     renderer.render(scene, cam);
+    atelier.sync();
     ref.style.transform = state.flip ? "scaleX(-1)" : "";
     $("flip").classList.toggle("active", state.flip);
     $("fov").value = state.fov;
@@ -996,6 +997,7 @@
     redo = [],
     current,
     erasing = false;
+  let serial = 0;
   function push() {
     undo.push(lines);
     if (undo.length > 60) undo.shift();
@@ -1009,11 +1011,10 @@
     c.translate(paper.width / 2, paper.height / 2);
     c.scale(d, d);
     c.lineJoin = c.lineCap = "round";
-    c.strokeStyle = "#172b42";
     for (const l of lines) {
+      c.strokeStyle = c.fillStyle = l.color || "#172b42";
       const ps = l.ps;
       if (ps.length === 1) {
-        c.fillStyle = "#172b42";
         c.beginPath();
         c.arc(...ps[0].slice(0, 2), l.width / 2, 0, 7);
         c.fill();
@@ -1026,6 +1027,7 @@
         c.stroke();
       }
     }
+    atelier.update();
     $("back").disabled = !undo.length;
     $("redoInk").disabled = !redo.length;
   }
@@ -1039,6 +1041,7 @@
   $("rub").onclick = () => tool(true);
   $("back").onclick = () => {
     if (undo.length) {
+      atelier.changed();
       redo.push(lines);
       lines = undo.pop();
       paint();
@@ -1046,6 +1049,7 @@
   };
   $("redoInk").onclick = () => {
     if (redo.length) {
+      atelier.changed();
       undo.push(lines);
       lines = redo.pop();
       paint();
@@ -1053,6 +1057,7 @@
   };
   $("clearInk").onclick = () => {
     if (lines.length) {
+      atelier.changed();
       push();
       lines = [];
       paint();
@@ -1079,9 +1084,13 @@
       (e.button !== 0 && e.button !== 5)
     )
       return;
+    if (!erasing && e.button !== 5 && !atelier.allow()) return;
+    atelier.changed();
     paper.setPointerCapture(e.pointerId);
     push();
     current = {
+      ...atelier.ink(),
+      serial: ++serial,
       pointer: e.pointerId,
       i: 0,
       ps: [],
@@ -1104,15 +1113,18 @@
   paper.onlostpointercapture = () => {
     if (current && !current.erase && current.ps.length === 1)
       current.ps.push([...current.ps[0]]);
+    if (current && !current.erase) atelier.done(current);
     current = null;
     paint();
   };
   $("alpha").oninput = () => {
+    ghost.style.zIndex = "";
     ghost.style.opacity = $("alpha").value / 100;
     $("percent").value = $("alpha").value + "%";
   };
   $("compare").onpointerdown = (e) => {
     e.target.setPointerCapture(e.pointerId);
+    ghost.style.zIndex = "1";
     ghost.style.opacity = 0.62;
   };
   $("compare").onlostpointercapture = $("alpha").oninput;
@@ -1130,7 +1142,7 @@
     a.click();
   };
   document.addEventListener("keydown", (e) => {
-    if (document.querySelector("dialog[open]")) return;
+    if (document.querySelector("dialog[open]") || atelier.key(e)) return;
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
       if (
         e.key.toLowerCase() === "f" ||
@@ -1286,6 +1298,72 @@
       +$("lineStrength").value / 100,
     );
   }
+  function projectedPoints() {
+    if (!figure || photos || (!rigs[id] && !anatomy)) return [];
+    const { world, limbs, model } = figure;
+    const w = paper.clientWidth,
+      h = paper.clientHeight,
+      d = Math.min(w, h);
+    const result = [];
+    function add(name, v, kind = "torso") {
+      const p = v.clone().project(cam);
+      if (Math.abs(p.z) <= 1 && Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && d)
+        result.push({
+          name,
+          kind,
+          pos: [
+            ((state.flip ? -1 : 1) * p.x * w) / (2 * d),
+            (-p.y * h) / (2 * d),
+          ],
+        });
+    }
+    if (anatomy) {
+      add("胸腔", world(model.getObjectByName("Ribcage")));
+      add("骨盆", world(model.getObjectByName("Pelvis")));
+    } else {
+      const l = limbs("L").map(world),
+        r = limbs("R").map(world);
+      const hips = l[3].clone().lerp(r[3], 0.5);
+      add("胸腔", l[0].clone().lerp(r[0], 0.5).lerp(hips, 0.29));
+      add("骨盆", hips);
+      for (const [label, side] of [
+        ["左", l],
+        ["右", r],
+      ])
+        ["肩", "肘", "腕"].forEach((part, i) =>
+          add(label + part, side[i], "arm"),
+        );
+    }
+    return result;
+  }
+  const atelier = createAtelier({
+    $,
+    photos,
+    getLines: () => lines,
+    project: projectedPoints,
+    ready: () => $("loading").hidden,
+    paintPlan(key) {
+      if (!anatomy && !photos) {
+        view.selectedIndex = 1;
+        crop.selectedIndex = 0;
+        Object.assign(state, {
+          yaw: 22,
+          pitch: 7,
+          roll: 0,
+          near: null,
+          fov: 38,
+        });
+        clean();
+        if (key === "shape") $("styles").children[2].click();
+        if (key === "arm") {
+          action.selectedIndex = 3;
+          state.pose = generate();
+          applyPose();
+        }
+        schedule();
+      }
+    },
+  });
   async function start() {
     if (anatomy) {
       document.body.classList.add("anatomyRoom");
@@ -1358,8 +1436,8 @@
     }
     $("switchRoom").hidden = !personal.available();
     category(0, personal.launch ? "P2" : "T4");
-    load(pick.value);
+    await load(pick.value);
     if (new URLSearchParams(location.search).has("wall")) $("wallOpen").click();
   }
-  start();
+  start().then(() => requestAnimationFrame(() => atelier.start()));
 })();

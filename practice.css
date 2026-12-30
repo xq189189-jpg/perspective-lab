@@ -1,0 +1,272 @@
+#practiceOpen {
+  color: #87efdb;
+  font-weight: 650;
+}
+#daysOpen,
+#checkLines,
+#myPlan,
+#inspectInk,
+#myDays {
+  color: #2554a8;
+  background: #edf3fe;
+}
+#practiceDialog {
+  width: min(690px, 94vw);
+  max-height: 88vh;
+  background: white;
+  color: #203954;
+  font-size: 14px;
+}
+#practiceDialog > .bar {
+  padding: 10px 20px;
+  font-size: 17px;
+  background: #162c46;
+  color: white;
+}
+#closeTraining {
+  color: #eef6ff;
+}
+#closeTraining:hover {
+  background: #365375;
+}
+#practiceTabs {
+  display: flex;
+  gap: 8px;
+  padding: 12px 18px;
+  border-bottom: 1px solid #dae3ed;
+}
+#practiceContent {
+  padding: 18px 22px;
+  overflow: auto;
+  line-height: 1.65;
+}
+#practiceContent p {
+  margin: 12px 0;
+}
+#practiceContent .pr-muted {
+  font-size: 13px;
+  color: #546981;
+}
+#practiceContent select {
+  border: 1px solid #d7e1ee;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.pr-between,
+.pr-task {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.pr-task {
+  padding: 15px 0;
+  border-top: 1px solid #e3ebf6;
+  font-size: 13px;
+}
+.pr-task > b {
+  background: #e3f7f3;
+  color: #067563;
+  padding: 7px 10px;
+  border-radius: 10px;
+}
+.pr-task > div {
+  flex: 1;
+}
+#practiceContent strong {
+  font-size: 15px;
+  color: #152e50;
+  letter-spacing: 0;
+}
+.pr-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 9px;
+  margin: 16px 0;
+}
+.pr-stats > div {
+  padding: 12px;
+  background: #eef4fb;
+  border-radius: 8px;
+}
+#practiceContent .pr-stats strong {
+  font-size: 22px;
+  color: #2254b3;
+}
+#dayTable table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  margin: 16px 0;
+}
+#dayTable :is(th, td) {
+  border-bottom: 1px solid #e5edf6;
+  padding: 6px;
+}
+#dayTable th {
+  font-weight: 600;
+  background: #f4f7fc;
+}
+#dayTable :is(th, td):first-child {
+  text-align: left;
+}
+#atelier,
+#practiceHint {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0 1.5vw;
+  position: relative;
+  background: #f9fcff;
+  border-block: 1px solid #dbe6f0;
+  min-height: 46px;
+  flex-shrink: 0;
+}
+#atelier button:hover,
+#checkLines:hover,
+#daysOpen:hover {
+  background: #d9e8ff;
+  color: #25487e;
+}
+#atelier button {
+  padding: 6px 9px;
+}
+#atelier label {
+  gap: 5px;
+}
+#atelier input[type="number"] {
+  width: 54px;
+  border: 1px solid #c8d8ed;
+  border-radius: 6px;
+  font: inherit;
+  padding: 5px;
+  color: #1b467e;
+}
+#pigment {
+  padding: 0;
+  width: 31px;
+  height: 28px;
+  border: 0;
+  cursor: pointer;
+}
+#remaining {
+  font-size: 13px;
+  color: #087763;
+  white-space: nowrap;
+  min-width: 52px;
+}
+#remaining.full {
+  color: #bb492d;
+  font-weight: bold;
+}
+#palette {
+  display: flex;
+  gap: 4px;
+}
+#palette button {
+  padding: 0;
+  width: 21px;
+  height: 21px;
+  border: 1px solid #132b4930;
+  border-radius: 50%;
+}
+#palette button:hover {
+  outline: 2px solid #628ad0;
+}
+.pr-divider {
+  height: 20px;
+  border-left: 1px solid #bccce0;
+}
+#memorize,
+#landmark {
+  color: #007462;
+  background: #ddf4ef;
+}
+#practiceHint {
+  position: absolute;
+  inset: 0;
+  background: #f6faff;
+  z-index: 4;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#pointList {
+  display: flex;
+  gap: 3px;
+}
+#pointHelp {
+  position: absolute;
+  top: 100%;
+  font-size: 12px;
+  color: #3d5a7d;
+  background: #f6faff;
+  border-radius: 0 0 7px 7px;
+  padding: 0 8px 4px 0;
+}
+#marks {
+  z-index: 2;
+  cursor: crosshair;
+}
+#cover {
+  position: absolute;
+  inset: 0;
+  background: #edf3f9;
+  color: #3c5c83;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+}
+#cover b {
+  font-size: 20px;
+}
+#watch {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: #163550;
+  color: #fff;
+  font-weight: 650;
+  padding: 8px 14px;
+  border-radius: 7px;
+}
+.focusView #atelier {
+  display: none;
+}
+@media (max-width: 1190px) {
+  #atelier {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  #atelier button {
+    padding: 6px;
+  }
+  #palette button {
+    width: 17px;
+    height: 17px;
+    padding: 0;
+  }
+  #pointList button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  #practiceHint {
+    gap: 4px;
+    padding-inline: 7px;
+  }
+  header:has(#practiceOpen) {
+    gap: 3px;
+  }
+  header:has(#practiceOpen) .wide {
+    display: none;
+  }
+}
+@media (max-width: 1040px) {
+  header:has(#practiceOpen) button {
+    padding-inline: 5px;
+  }
+  .sketch-links a {
+    padding-inline: 6px;
+  }
+}

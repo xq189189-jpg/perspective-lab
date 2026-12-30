@@ -977,6 +977,8 @@ for (let el of [paper, model]) {
       )
         save(drag.before);
     }
+    if (!ref && !drag.erasing && drag.active && drag.stroke?.ps.length > 1)
+      Practice.stroke();
     drag = null;
     render();
   };
@@ -1284,6 +1286,8 @@ $("grade").onclick = () => {
     );
   hidden = false;
   result = scenes.map(score);
+  const stats = Practice.analyze(lines, lineTargets());
+  if (stats.count) Practice.record(stats);
   const drawn = result
     .map((r, i) => [i, r.score])
     .filter(([i]) => result[i].drawn);
@@ -1436,7 +1440,7 @@ window.onkeydown = (e) => {
     return;
   }
   if (
-    modal.open ||
+    document.querySelector("dialog[open]") ||
     drag ||
     e.repeat ||
     ["SELECT", "INPUT"].includes(e.target.tagName)
@@ -1520,7 +1524,39 @@ function resume() {
   previousScores = data.previousScores || null;
   render();
 }
+function lineTargets() {
+  if (lesson === 7) return scenes.map((s) => ({ edges: s.edges.slice(-1) }));
+  if ([5, 6].includes(lesson)) return scenes;
+}
+function startLineLesson(key) {
+  if (!["straight", "ellipse"].includes(key)) return false;
+  const target = key === "straight" ? 6 : 8;
+  if (warm) {
+    popup("热身进行中", "请先退出热身，再开始计划。");
+    return true;
+  }
+  replace(() => {
+    lesson = target;
+    wire = false;
+    mode = 0;
+    n = 2;
+    eraser = false;
+    fresh();
+  });
+  return true;
+}
+const practiceOpen = Practice.mount({
+  getLines: () => lines,
+  targets: lineTargets,
+  launch: startLineLesson,
+});
+$("practiceOpen").onclick = () => practiceOpen(0);
+$("checkLines").onclick = () => practiceOpen(1);
+$("daysOpen").onclick = () => practiceOpen(2);
 resume();
+const planKey = new URLSearchParams(location.search).get("train");
+if (planKey === "plan") practiceOpen();
+else if (planKey) startLineLesson(planKey);
 new ResizeObserver(() => {
   reference();
   redraw();
